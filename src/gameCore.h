@@ -3,7 +3,7 @@
 
 class GameCore {
 public:
-    void startGame();
+    int startGame();
 private:
-    VkManager VkManager;
+    VkManager* vkManager;
 };

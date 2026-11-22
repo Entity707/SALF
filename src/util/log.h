@@ -4,8 +4,7 @@
 #include "quill/Backend.h"
 #include "quill/Frontend.h"
 #include "quill/Logger.h"
-#include "quill/LogMacros.h"
-#include "quill/sinks/ConsoleSink.h"
+#include "quill/LogFunctions.h"
 #include "quill/sinks/RotatingFileSink.h"
 
 namespace salf::util {
@@ -20,7 +19,7 @@ namespace salf::util {
 
         std::string_view getLogTypeString(LogType type);
 
-        inline std::string formatLog(char const *message, auto &&... args) {
+        std::string formatLog(char const *message, auto &&... args) {
             return fmtquill::vformat(message, fmtquill::make_format_args(args...));
         }
     }
@@ -29,23 +28,23 @@ namespace salf::util {
 
 
     void logInfo(LogType type, char const *message, auto &&... args) {
-        LOG_INFO(detail::getLogger(), "{}{}",
+        quill::info(detail::getLogger(), "{}{}",
                  detail::getLogTypeString(type),
                  detail::formatLog(message, std::forward<decltype(args)>(args)...));
     }
 
     void logWarning(LogType type, char const *message, auto &&... args) {
-        LOG_WARNING(detail::getLogger(), "{}{}",
+        quill::warning(detail::getLogger(), "{}{}",
                     detail::getLogTypeString(type),
                     detail::formatLog(message, std::forward<decltype(args)>(args)...));
     }
 
 
     void logWarning(char const *message, auto... args) {
-        LOG_WARNING(detail::getLogger(), message, args...);
+        quill::warning(detail::getLogger(), detail::getLogger(), message, args...);
     }
 
     void logError(char const *message, auto... args) {
-        LOG_ERROR(detail::getLogger(), message, args...);
+        quill::error(detail::getLogger(), message, args...);
     }
 }

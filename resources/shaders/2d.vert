@@ -1,71 +1,76 @@
 #version 460
 
-layout(location = 0) in vec4 inA;      // RECT/TEXT: x,y,w,h, CIRCLE: cx,cy,r,_, LINE: x1,y1,x2,y2   (1920x1080 units)
-layout(location = 1) in vec4 inB;      // TEXT: u0,v0,u1,v1 , LINE: width,_,_,_, else unused
-layout(location = 2) in vec4 inColor;  // R8G8B8A8_UNORM, straight (non-premultiplied) RGBA
-layout(location = 3) in uint inType;   // bits 0-7: type (0 rect, 1 circle, 2 line, 3 text glyph), bits 8-15: font index (atlas layer)
+// TRIANGLE_STRIP topology.
+layout(constant_id = 0) const bool CONVERT_TO_LINEAR = false;
+
+
+struct Element2D {
+    float pos[2];
+    float size[2];
+    float uvMin[2];
+    float uvMax[2];
+    uint color;
+    uint borderColor;
+    uint borderWidthFlags;
+};
+
+layout(std430, set = 0, binding = 0) readonly buffer Elements {
+    Element2D elements[];
+};
 
 layout(push_constant) uniform PC {
-    vec2  viewport;
-    vec2  offset;
-    float scale;
-    float uiScale;
+    vec2 ndcPerUnit;
+    vec2 atlasTexels;
+    float sdfSpread;
 } pc;
 
-layout(location = 0) out vec4 vColor;
-layout(location = 1) out vec2 vLocal;        // pixel-space position relative to shape center (rect/circle/line)
-layout(location = 2) out vec2 vUV;
-layout(location = 3) flat out vec2 vParam;   // rect: (halfW, halfH) px, circle: (radiusPx, _), line: (halfLengthPx, halfWidthPx)
-layout(location = 4) flat out uint vType;    // passed through unchanged (type + font index)
+layout(location = 0) out vec2 outLocal;
+layout(location = 1) flat out vec2 outHalf;
+layout(location = 2) out vec2 outUV;
+layout(location = 3) flat out vec4 outFill;
+layout(location = 4) flat out vec4 outBorder;
+layout(location = 5) flat out float outBorderWidth;
+layout(location = 6) flat out uint outFlags;
+layout(location = 7) flat out float outSdPerUnit;
 
-const uint T_RECT = 0u;
-const uint T_CIRCLE = 1u;
-const uint T_LINE = 2u;
-const uint T_TEXT = 3u;
+const uint FLAG_TEXT = 2u;
+const uint FLAG_ICON = 4u;
+
+vec3 srgbToLinear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), greaterThan(c, vec3(0.04045)));
+}
+
+vec4 unpackPremul(uint c) {
+    vec4 v = vec4(float((c >> 24) & 0xFFu),
+            float((c >> 16) & 0xFFu),
+            float((c >> 8) & 0xFFu),
+            float(c & 0xFFu)) * (1.0 / 255.0);
+    if (CONVERT_TO_LINEAR) v.rgb = srgbToLinear(v.rgb);
+    return vec4(v.rgb * v.a, v.a);
+}
 
 void main() {
+    Element2D e = elements[gl_InstanceIndex];
+
+    vec2 pos = vec2(e.pos[0], e.pos[1]);
+    vec2 size = vec2(e.size[0], e.size[1]);
+    uint flags = e.borderWidthFlags >> 16;
     vec2 corner = vec2(float(gl_VertexIndex & 1), float(gl_VertexIndex >> 1));
-    float s = pc.scale * pc.uiScale;
-    uint type = inType & 0xFFu;
+    float pad = ((flags & (FLAG_TEXT | FLAG_ICON)) != 0u) ? 0.0 : 1.0;
+    vec2 halfSize = size * 0.5;
+    vec2 local = (corner * 2.0 - 1.0) * (halfSize + pad);
+    vec2 center = pos + halfSize;
+    gl_Position = vec4((center + local) * pc.ndcPerUnit - 1.0, 0.0, 1.0);
+    vec2 uvSize = abs(vec2(e.uvMax[0] - e.uvMin[0], e.uvMax[1] - e.uvMin[1]));
+    vec2 texelsPerUnit = uvSize * pc.atlasTexels / max(size, vec2(1e-4));
+    float sdPerUnit = 0.5 * (texelsPerUnit.x + texelsPerUnit.y) / (2.0 * pc.sdfSpread);
 
-    vec2 pos;
-    vLocal = vec2(0.0);
-    vUV = vec2(0.0);
-    vParam = vec2(0.0);
-
-    if (type == T_TEXT) {
-        pos = pc.offset + (inA.xy + corner * inA.zw) * s;
-        vUV = mix(inB.xy, inB.zw, corner);
-    } else if (type == T_RECT) {
-        vec2 half_ = inA.zw * s * 0.5;
-        vec2 c = pc.offset + inA.xy * s + half_;
-        vec2 l = (corner * 2.0 - 1.0) * (half_ + 1.0);   // +1px pad for antialiasing
-        pos = c + l;
-        vLocal = l;
-        vParam = half_;
-    } else if (type == T_CIRCLE) {
-        vec2 c = pc.offset + inA.xy * s;
-        float r = inA.z * s;
-        vec2 l = (corner * 2.0 - 1.0) * (r + 1.0);
-        pos = c + l;
-        vLocal = l;
-        vParam = vec2(r, 0.0);
-    } else { // T_LINE (flat caps)
-        vec2 p1 = pc.offset + inA.xy * s;
-        vec2 p2 = pc.offset + inA.zw * s;
-        vec2 d = p2 - p1;
-        float len = length(d);
-        vec2 dir = len > 1e-5 ? d / len : vec2(1.0, 0.0);
-        vec2 nrm = vec2(-dir.y, dir.x);
-        float hw = inB.x * s * 0.5;
-        float along = mix(-1.0, len + 1.0, corner.x);
-        float across = mix(-(hw + 1.0), hw + 1.0, corner.y);
-        pos = p1 + dir * along + nrm * across;
-        vLocal = vec2(along - len * 0.5, across);
-        vParam = vec2(len * 0.5, hw);
-    }
-
-    vColor = inColor;
-    vType = inType;
-    gl_Position = vec4(pos / pc.viewport * 2.0 - 1.0, 0.0, 1.0);
+    outLocal = local;
+    outHalf = halfSize;
+    outUV = mix(vec2(e.uvMin[0], e.uvMin[1]), vec2(e.uvMax[0], e.uvMax[1]), corner);
+    outFill = unpackPremul(e.color);
+    outBorder = unpackPremul(e.borderColor);
+    outBorderWidth = float(e.borderWidthFlags & 0xFFFFu);
+    outFlags = flags;
+    outSdPerUnit = sdPerUnit;
 }

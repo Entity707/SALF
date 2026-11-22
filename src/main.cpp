@@ -7,6 +7,6 @@
 int main() {
     salf::util::initLoggers();
     auto* gameCore = new GameCore();
-
+    gameCore->startGame();
     return 0;
 }

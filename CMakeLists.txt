@@ -4,8 +4,6 @@ project(SALF LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-
-
 find_package(Vulkan REQUIRED)
 
 set(ABSL_PROPAGATE_CXX_STD ON CACHE BOOL "" FORCE)
@@ -75,6 +73,8 @@ set(HWLOC_INSTALL_DIR "${HWLOC_PREFIX}/install")
 set(HWLOC_INCLUDE_DIR "${HWLOC_INSTALL_DIR}/include")
 set(HWLOC_LIBRARY     "${HWLOC_INSTALL_DIR}/lib/libhwloc.a")
 
+find_package(Vulkan REQUIRED COMPONENTS shaderc_combined)
+
 file(MAKE_DIRECTORY "${HWLOC_INCLUDE_DIR}")
 
 ExternalProject_Add(hwloc_external
@@ -120,6 +120,7 @@ add_executable(SALF
         src/vk/vkCleanup.h
         src/vk/vkShaderCompiler.cpp
         src/vk/vkShaderCompiler.h
+        src/vk/vkPipelines.h
 )
 
 add_executable(generateSinCache
@@ -141,6 +142,7 @@ target_include_directories(SALF PRIVATE external/tinygltf)
 
 target_link_libraries(SALF PRIVATE
         Vulkan::Vulkan
+        Vulkan::shaderc_combined
         glfw
         vk-bootstrap::vk-bootstrap
         GPUOpen::VulkanMemoryAllocator

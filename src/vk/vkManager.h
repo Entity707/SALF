@@ -6,7 +6,23 @@
 #include <GLFW/glfw3.h>
 
 #include <VkBootstrap.h>
-
+namespace salf::vk {
+    enum class Pipeline {
+        TWO_D,
+        THREE_D
+    };
+    struct Element2D{
+        float pos[2];
+        float size[2];
+        float uvMin[2];
+        float uvMax[2];
+        uint32_t color;
+        uint32_t borderColor;
+        uint16_t borderWidth;
+        uint16_t flags;
+    };
+    static_assert(sizeof(Element2D) == 44);
+}
 namespace salf::vk::detail {
     constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
@@ -56,6 +72,7 @@ class VkManager {
 public:
     int init();
 private:
+    static void vkInitFailed(char const* message);
     salf::vk::detail::InitData initData;
     salf::vk::detail::RenderData renderData;
 };

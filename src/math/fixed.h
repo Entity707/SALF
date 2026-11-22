@@ -8,7 +8,7 @@ namespace salf {
     template<typename Type>
     concept whole_number = std::integral<Type> && !std::same_as<Type, bool>;
 
-    struct fix_t {
+    struct fix_t {//24.8
         int32_t num = 0;
 
         static constexpr int SHIFT = 8;
@@ -296,5 +296,129 @@ namespace salf {
         }
 
         constexpr auto operator<=>(const angle_t &) const = default;
+    };
+
+    struct fix_t2 {
+        fix_t value1;
+        fix_t value2;
+
+        [[nodiscard]] constexpr fix_t2 operator+() const noexcept { return *this; }
+        [[nodiscard]] constexpr fix_t2 operator-() const noexcept { return {-value1, -value2}; }
+
+        [[nodiscard]] constexpr fix_t2 operator+(fix_t2 other) const noexcept {
+            return {value1 + other.value1, value2 + other.value2};
+        }
+
+        [[nodiscard]] constexpr fix_t2 operator-(fix_t2 other) const noexcept {
+            return {value1 - other.value1, value2 - other.value2};
+        }
+
+        [[nodiscard]] constexpr fix_t2 operator*(fix_t scalar) const noexcept {
+            return {value1 * scalar, value2 * scalar};
+        }
+
+        [[nodiscard]] constexpr fix_t2 operator/(fix_t scalar) const noexcept {
+            return {value1 / scalar, value2 / scalar};
+        }
+
+        friend constexpr fix_t2 operator*(fix_t left, fix_t2 right) noexcept {
+            return {left * right.value1, left * right.value2};
+        }
+
+        friend constexpr fix_t2 operator*(fix_t2 left, whole_number auto right) noexcept {
+            return {left.value1 * right, left.value2 * right};
+        }
+
+        friend constexpr fix_t2 operator*(whole_number auto left, fix_t2 right) noexcept {
+            return {left * right.value1, left * right.value2};
+        }
+
+        friend constexpr fix_t2 operator/(fix_t2 left, whole_number auto right) noexcept {
+            return {left.value1 / right, left.value2 / right};
+        }
+
+        constexpr fix_t2 &operator+=(fix_t2 other) noexcept {
+            value1 += other.value1;
+            value2 += other.value2;
+            return *this;
+        }
+
+        constexpr fix_t2 &operator-=(fix_t2 other) noexcept {
+            value1 -= other.value1;
+            value2 -= other.value2;
+            return *this;
+        }
+
+        constexpr fix_t2 &operator*=(fix_t scalar) noexcept { return *this = *this * scalar; }
+        constexpr fix_t2 &operator/=(fix_t scalar) noexcept { return *this = *this / scalar; }
+        constexpr fix_t2 &operator*=(whole_number auto scalar) noexcept { return *this = *this * scalar; }
+        constexpr fix_t2 &operator/=(whole_number auto scalar) noexcept { return *this = *this / scalar; }
+
+        constexpr auto operator<=>(const fix_t2 &) const = default;
+    };
+
+    struct angle_t2 {
+        angle_t value1;
+        angle_t value2;
+
+        [[nodiscard]] constexpr angle_t2 operator+() const noexcept { return *this; }
+        [[nodiscard]] constexpr angle_t2 operator-() const noexcept { return {-value1, -value2}; }
+
+        [[nodiscard]] constexpr angle_t2 operator+(angle_t2 other) const noexcept {
+            return {value1 + other.value1, value2 + other.value2};
+        }
+
+        [[nodiscard]] constexpr angle_t2 operator-(angle_t2 other) const noexcept {
+            return {value1 - other.value1, value2 - other.value2};
+        }
+
+        [[nodiscard]] constexpr angle_t2 operator+(angle_t other) const noexcept {
+            return {value1 + other, value2 + other};
+        }
+
+        [[nodiscard]] constexpr angle_t2 operator-(angle_t other) const noexcept {
+            return {value1 - other, value2 - other};
+        }
+
+        friend constexpr angle_t2 operator*(angle_t2 left, whole_number auto right) noexcept {
+            return {left.value1 * right, left.value2 * right};
+        }
+
+        friend constexpr angle_t2 operator*(whole_number auto left, angle_t2 right) noexcept {
+            return {left * right.value1, left * right.value2};
+        }
+
+        friend constexpr angle_t2 operator/(angle_t2 left, whole_number auto right) noexcept {
+            return {left.value1 / right, left.value2 / right};
+        }
+
+        friend constexpr angle_t2 operator%(angle_t2 left, whole_number auto right) noexcept {
+            return {left.value1 % right, left.value2 % right};
+        }
+
+        constexpr angle_t2 &operator+=(angle_t2 other) noexcept {
+            value1 += other.value1;
+            value2 += other.value2;
+            return *this;
+        }
+
+        constexpr angle_t2 &operator-=(angle_t2 other) noexcept {
+            value1 -= other.value1;
+            value2 -= other.value2;
+            return *this;
+        }
+
+        constexpr angle_t2 &operator*=(whole_number auto other) noexcept { return *this = *this * other; }
+        constexpr angle_t2 &operator/=(whole_number auto other) noexcept { return *this = *this / other; }
+        constexpr angle_t2 &operator%=(whole_number auto other) noexcept { return *this = *this % other; }
+
+        [[nodiscard]] constexpr angle_t2 rotateToward(angle_t2 target, uint16_t maxStep) const noexcept {
+            return {
+                value1.rotateToward(target.value1, maxStep),
+                value2.rotateToward(target.value2, maxStep)
+            };
+        }
+
+        constexpr auto operator<=>(const angle_t2 &) const = default;
     };
 }

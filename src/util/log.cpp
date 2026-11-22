@@ -1,4 +1,5 @@
 #include "log.h"
+#include "quill/sinks/ConsoleSink.h"
 
 #ifndef PROJECT_ROOT_DIR
 #define PROJECT_ROOT_DIR "."
