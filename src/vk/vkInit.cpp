@@ -4,7 +4,10 @@
 #include <vulkan/vulkan_core.h>
 
 #include "vkManager.h"
-#include "GLFW/glfw3.h"
+#include "../util/log.h"
+#include "SDL3/SDL_init.h"
+#include "SDL3/SDL_vulkan.h"
+#include <vulkan/vk_enum_string_helper.h>
 
 namespace {
     std::vector<char> readFile(const std::string &filename) {
@@ -24,163 +27,91 @@ namespace {
 
         return buffer;
     }
-}
-namespace salf::vk::detail {
-    GLFWwindow *createWindowGlfw(const char *window_name, bool resize) {
-        glfwInit();
-        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        if (!resize) glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 
-        return glfwCreateWindow(1024, 1024, window_name, NULL, NULL);
+    SDL_Window *createWindow() {
+        SDL_SetAppMetadata("SALF", "0.5.0", "SALF");
+        SDL_InitSubSystem(SDL_INIT_VIDEO);
+        uint64_t windowFlags = 0 | 0x0000000000000020 | 0x0000000010000000;
+        return SDL_CreateWindow("SALF", 1920, 1080, windowFlags);
     }
 
-
-
-    VkSurfaceKHR createSurfaceGlfw(VkInstance instance, GLFWwindow *window,
-                                     VkAllocationCallbacks *allocator) {
+    VkSurfaceKHR createSurface(VkInstance instance, SDL_Window *window) {
         VkSurfaceKHR surface = VK_NULL_HANDLE;
-        VkResult err = glfwCreateWindowSurface(instance, window, allocator, &surface);
-        if (err) {
-            const char *error_msg;
-            int ret = glfwGetError(&error_msg);
-            if (ret != 0) {
-                std::cout << ret << " ";
-                if (error_msg != nullptr) std::cout << error_msg;
-                std::cout << "\n";
-            }
-            surface = VK_NULL_HANDLE;
+        if (SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
+            salf::util::logError("failed to create surface");
         }
         return surface;
     }
+}
 
-    int deviceInitialization(InitData &initData) {
-        initData.window = createWindowGlfw("Vulkan Triangle", true);
+namespace salf::vk::detail {
+    int deviceInitialization(VulkanContext &vulkanContext) {
+        vulkanContext.window = createWindow();
 
-        vkb::InstanceBuilder instance_builder;
-        auto instance_ret = instance_builder.use_default_debug_messenger().request_validation_layers().build();
-        if (!instance_ret) {
-            std::cout << instance_ret.error().message() << "\n";
+        vkb::InstanceBuilder instanceBuilder;
+        auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers().build();
+        if (!instanceReturn) {
+            util::logError(instanceReturn.error().message().c_str());
             return -1;
         }
-        initData.instance = instance_ret.value();
+        vulkanContext.instance = instanceReturn.value();
 
-        initData.instanceDisp = initData.instance.make_table();
+        vulkanContext.surface = createSurface(vulkanContext.instance, vulkanContext.window);
 
-        initData.surface = createSurfaceGlfw(initData.instance, initData.window);
+        vkb::PhysicalDeviceSelector physicalDeviceSelector(vulkanContext.instance);
 
-        vkb::PhysicalDeviceSelector phys_device_selector(initData.instance);
-
-        auto phys_device_ret = phys_device_selector.set_surface(initData.surface).select();
-        if (!phys_device_ret) {
-            std::cout << phys_device_ret.error().message() << "\n";
-            if (phys_device_ret.error() == vkb::PhysicalDeviceError::no_suitable_device) {
-                const auto &detailed_reasons = phys_device_ret.detailed_failure_reasons();
-                if (!detailed_reasons.empty()) {
-                    std::cerr << "GPU Selection failure reasons:\n";
-                    for (const std::string &reason: detailed_reasons) {
-                        std::cerr << reason << "\n";
-                    }
-                }
-            }
+        auto physicalDeviceReturn = physicalDeviceSelector.set_surface(vulkanContext.surface).select();
+        if (!physicalDeviceReturn) {
+            util::logError(physicalDeviceReturn.error().message().c_str());
             return -1;
         }
-        vkb::PhysicalDevice physical_device = phys_device_ret.value();
 
-        vkb::DeviceBuilder device_builder{physical_device};
+        vkb::DeviceBuilder deviceBuilder{physicalDeviceReturn.value()};
 
-        auto device_ret = device_builder.build();
-        if (!device_ret) {
-            std::cout << device_ret.error().message() << "\n";
+        auto deviceReturn = deviceBuilder.build();
+        if (!deviceReturn) {
+            util::logError(deviceReturn.error().message().c_str());
             return -1;
         }
-        initData.device = device_ret.value();
-
-        initData.disp = initData.device.make_table();
-
+        vulkanContext.device = deviceReturn.value();
         return 0;
     }
 
-    int createSwapchain(InitData &initData) {
-        vkb::SwapchainBuilder swapchain_builder{initData.device};
-        auto swap_ret = swapchain_builder.set_old_swapchain(initData.swapchain).build();
-        if (!swap_ret) {
-            std::cout << swap_ret.error().message() << " " << swap_ret.vk_result() << "\n";
+    int createSwapchain(VulkanContext &vulkanContext) {
+        vkb::SwapchainBuilder swapchainBuilder{vulkanContext.device};
+        auto swapchainReturn = swapchainBuilder.set_old_swapchain(vulkanContext.swapchain.swapchain).build();
+        if (!swapchainReturn) {
+            util::logError((swapchainReturn.error().message() + " " + string_VkResult(swapchainReturn.vk_result())).c_str());
             return -1;
         }
-        vkb::destroy_swapchain(initData.swapchain);
-        initData.swapchain = swap_ret.value();
+        vkb::destroy_swapchain(vulkanContext.swapchain.swapchain);
+        vulkanContext.swapchain.swapchain = swapchainReturn.value();
         return 0;
     }
 
-    int getQueues(InitData &initData, RenderData &data) {
-        auto gq = initData.device.get_queue(vkb::QueueType::graphics);
+    int getQueues(VulkanContext &vulkanContext) {
+        auto gq = vulkanContext.device.get_queue(vkb::QueueType::graphics);
         if (!gq.has_value()) {
             std::cout << "failed to get graphics queue: " << gq.error().message() << "\n";
             return -1;
         }
-        data.graphicsQueue = gq.value();
+        vulkanContext.graphicsQueue = gq.value();
 
-        auto pq = initData.device.get_queue(vkb::QueueType::present);
+        auto pq = vulkanContext.device.get_queue(vkb::QueueType::present);
         if (!pq.has_value()) {
             std::cout << "failed to get present queue: " << pq.error().message() << "\n";
             return -1;
         }
-        data.presentQueue = pq.value();
+        vulkanContext.presentQueue = pq.value();
         return 0;
     }
 
-    int createRenderPass(InitData &initData, RenderData &data) {
-        VkAttachmentDescription color_attachment = {};
-        color_attachment.format = initData.swapchain.image_format;
-        color_attachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        color_attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        color_attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        color_attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        color_attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        color_attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        color_attachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-
-        VkAttachmentReference color_attachment_ref = {};
-        color_attachment_ref.attachment = 0;
-        color_attachment_ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-        VkSubpassDescription subpass = {};
-        subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        subpass.colorAttachmentCount = 1;
-        subpass.pColorAttachments = &color_attachment_ref;
-
-        VkSubpassDependency dependency = {};
-        dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-        dependency.dstSubpass = 0;
-        dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependency.srcAccessMask = 0;
-        dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-
-        VkRenderPassCreateInfo render_pass_info = {};
-        render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-        render_pass_info.attachmentCount = 1;
-        render_pass_info.pAttachments = &color_attachment;
-        render_pass_info.subpassCount = 1;
-        render_pass_info.pSubpasses = &subpass;
-        render_pass_info.dependencyCount = 1;
-        render_pass_info.pDependencies = &dependency;
-
-        if (initData.disp.createRenderPass(&render_pass_info, nullptr, &data.renderPass) != VK_SUCCESS) {
-            std::cout << "failed to create render pass\n";
-            return -1; // failed to create render pass!
-        }
-        return 0;
-    }
-
-
-
-    int createGraphicsPipeline(InitData &initData, RenderData &data) {
+    int createGraphicsPipeline(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
         // auto vert_code = readFile(std::string() + "/resources/shaders/triangle.vert.spv");
         // auto frag_code = readFile(std::string() + "/example/shaders/triangle.frag.spv");
         //TODO: compile shaders
-        VkShaderModule vert_module = nullptr;//createShaderModule(init, vert_code);
-        VkShaderModule frag_module = nullptr;//createShaderModule(init, frag_code);
+        VkShaderModule vert_module = nullptr; //createShaderModule(init, vert_code);
+        VkShaderModule frag_module = nullptr; //createShaderModule(init, frag_code);
 
         if (vert_module == VK_NULL_HANDLE || frag_module == VK_NULL_HANDLE) {
             std::cout << "failed to create shader module\n";
@@ -214,14 +145,14 @@ namespace salf::vk::detail {
         VkViewport viewport = {};
         viewport.x = 0.0f;
         viewport.y = 0.0f;
-        viewport.width = (float) initData.swapchain.extent.width;
-        viewport.height = (float) initData.swapchain.extent.height;
+        viewport.width = (float) vulkanContext.swapchain.extent.width;
+        viewport.height = (float) vulkanContext.swapchain.extent.height;
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 
         VkRect2D scissor = {};
         scissor.offset = {0, 0};
-        scissor.extent = initData.swapchain.extent;
+        scissor.extent = vulkanContext.swapchain.extent;
 
         VkPipelineViewportStateCreateInfo viewport_state = {};
         viewport_state.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -251,23 +182,23 @@ namespace salf::vk::detail {
                 VK_COLOR_COMPONENT_A_BIT;
         colorBlendAttachment.blendEnable = VK_FALSE;
 
-        VkPipelineColorBlendStateCreateInfo color_blending = {};
-        color_blending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-        color_blending.logicOpEnable = VK_FALSE;
-        color_blending.logicOp = VK_LOGIC_OP_COPY;
-        color_blending.attachmentCount = 1;
-        color_blending.pAttachments = &colorBlendAttachment;
-        color_blending.blendConstants[0] = 0.0f;
-        color_blending.blendConstants[1] = 0.0f;
-        color_blending.blendConstants[2] = 0.0f;
-        color_blending.blendConstants[3] = 0.0f;
+        VkPipelineColorBlendStateCreateInfo colorBlending = {};
+        colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+        colorBlending.logicOpEnable = VK_FALSE;
+        colorBlending.logicOp = VK_LOGIC_OP_COPY;
+        colorBlending.attachmentCount = 1;
+        colorBlending.pAttachments = &colorBlendAttachment;
+        colorBlending.blendConstants[0] = 0.0f;
+        colorBlending.blendConstants[1] = 0.0f;
+        colorBlending.blendConstants[2] = 0.0f;
+        colorBlending.blendConstants[3] = 0.0f;
 
         VkPipelineLayoutCreateInfo pipeline_layout_info = {};
         pipeline_layout_info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
         pipeline_layout_info.setLayoutCount = 0;
         pipeline_layout_info.pushConstantRangeCount = 0;
 
-        if (initData.disp.createPipelineLayout(&pipeline_layout_info, nullptr, &data.pipelineLayout) != VK_SUCCESS) {
+        if (vulkanContext.disp.createPipelineLayout(&pipeline_layout_info, nullptr, &swapchainContext.pipelineLayout) != VK_SUCCESS) {
             std::cout << "failed to create pipeline layout\n";
             return -1; // failed to create pipeline layout
         }
@@ -277,7 +208,7 @@ namespace salf::vk::detail {
         VkPipelineDynamicStateCreateInfo dynamic_info = {};
         dynamic_info.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
         dynamic_info.dynamicStateCount = static_cast<uint32_t>(dynamic_states.size());
-        dynamic_info.pDynamicStates = dynamic_states.data();
+        dynamic_info.pDynamicStates = dynamic_states.swapchainContext.);
 
         VkGraphicsPipelineCreateInfo pipeline_info = {};
         pipeline_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
@@ -288,49 +219,49 @@ namespace salf::vk::detail {
         pipeline_info.pViewportState = &viewport_state;
         pipeline_info.pRasterizationState = &rasterizer;
         pipeline_info.pMultisampleState = &multisampling;
-        pipeline_info.pColorBlendState = &color_blending;
+        pipeline_info.pColorBlendState = &colorBlending;
         pipeline_info.pDynamicState = &dynamic_info;
-        pipeline_info.layout = data.pipelineLayout;
-        pipeline_info.renderPass = data.renderPass;
+        pipeline_info.layout = swapchainContext.pipelineLayout;
+        pipeline_info.renderPass = swapchainContext.renderPass;
         pipeline_info.subpass = 0;
         pipeline_info.basePipelineHandle = VK_NULL_HANDLE;
 
-        if (initData.disp.createGraphicsPipelines(VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &data.graphicsPipeline) !=
+        if (vulkanContext.disp.createGraphicsPipelines(VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &swapchainContext.graphicsPipeline) !=
             VK_SUCCESS) {
             std::cout << "failed to create pipline\n";
             return -1; // failed to create graphics pipeline
         }
 
-        initData.disp.destroyShaderModule(frag_module, nullptr);
-        initData.disp.destroyShaderModule(vert_module, nullptr);
+        vulkanContext.disp.destroyShaderModule(frag_module, nullptr);
+        vulkanContext.disp.destroyShaderModule(vert_module, nullptr);
         return 0;
     }
 
-    int createCommandPool(InitData &initData, RenderData &data) {
+    int createCommandPool(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
         VkCommandPoolCreateInfo pool_info = {};
         pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-        pool_info.queueFamilyIndex = initData.device.get_queue_index(vkb::QueueType::graphics).value();
+        pool_info.queueFamilyIndex = vulkanContext.device.get_queue_index(vkb::QueueType::graphics).value();
 
-        if (initData.disp.createCommandPool(&pool_info, nullptr, &data.commandPool) != VK_SUCCESS) {
+        if (vulkanContext.disp.createCommandPool(&pool_info, nullptr, &swapchainContext.commandPool) != VK_SUCCESS) {
             std::cout << "failed to create command pool\n";
             return -1; // failed to create command pool
         }
         return 0;
     }
 
-    int createFrameData(InitData &initData, RenderData &data) {
-        data.frameData.resize(MAX_FRAMES_IN_FLIGHT);
+    int createFrameData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
+        swapchainContext.frameData.resize(FRAMES_IN_FLIGHT);
 
-        for (auto &frame: data.frameData) {
+        for (auto &frame: swapchainContext.frameData) {
             VkCommandBufferAllocateInfo allocInfo = {};
             allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-            allocInfo.commandPool = data.commandPool;
+            allocInfo.commandPool = swapchainContext.commandPool;
             allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
             allocInfo.commandBufferCount = 1;
 
 
-            if (initData.disp.allocateCommandBuffers(&allocInfo, &frame.commandBuffer) != VK_SUCCESS) {
+            if (vulkanContext.disp.allocateCommandBuffers(&allocInfo, &frame.commandBuffer) != VK_SUCCESS) {
                 return -1; // failed to allocate command buffers;
             }
 
@@ -342,8 +273,8 @@ namespace salf::vk::detail {
             fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
 
-            if (initData.disp.createSemaphore(&semaphore_info, nullptr, &frame.semaphoreAvailable) != VK_SUCCESS ||
-                initData.disp.createFence(&fence_info, nullptr, &frame.fenceInFlight) != VK_SUCCESS) {
+            if (vulkanContext.disp.createSemaphore(&semaphore_info, nullptr, &frame.semaphoreAvailable) != VK_SUCCESS ||
+                vulkanContext.disp.createFence(&fence_info, nullptr, &frame.fenceInFlight) != VK_SUCCESS) {
                 std::cout << "failed to create sync objects\n";
                 return -1; // failed to create synchronization objects for a frame
             }
@@ -352,37 +283,37 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int createSwapchainImageData(InitData &initData, RenderData &data) {
-        data.swapchainImageData.resize(initData.swapchain.image_count);
+    int createSwapchainImageData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
+        swapchainContext.swapchainImageData.resize(vulkanContext.swapchain.image_count);
 
-        auto image_and_views = initData.swapchain.get_images_and_image_views();
+        auto image_and_views = vulkanContext.swapchain.get_images_and_image_views();
 
-        for (uint32_t i = 0; i < initData.swapchain.image_count; i++) {
-            data.swapchainImageData[i].swapchainImage = image_and_views->first[i];
-            data.swapchainImageData[i].swapchainImageView = image_and_views->second[i];
+        for (uint32_t i = 0; i < vulkanContext.swapchain.image_count; i++) {
+            swapchainContext.swapchainImageData[i].swapchainImage = image_and_views->first[i];
+            swapchainContext.swapchainImageData[i].swapchainImageView = image_and_views->second[i];
         }
 
-        for (auto &swapchain_image_data: data.swapchainImageData) {
-            VkImageView attachments[] = {swapchain_image_data.swapchainImageView};
+        for (auto &swapchain_image_swapchainContext. swapchainContext.swapchainImageData) {
+            VkImageView attachments[] = {swapchain_image_swapchainContext.swapchainImageView};
 
-            VkFramebufferCreateInfo framebuffer_info = {};
-            framebuffer_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-            framebuffer_info.renderPass = data.renderPass;
-            framebuffer_info.attachmentCount = 1;
-            framebuffer_info.pAttachments = attachments;
-            framebuffer_info.width = initData.swapchain.extent.width;
-            framebuffer_info.height = initData.swapchain.extent.height;
-            framebuffer_info.layers = 1;
-
-            if (initData.disp.createFramebuffer(&framebuffer_info, nullptr, &swapchain_image_data.framebuffer) !=
-                VK_SUCCESS) {
-                return -1; // failed to create framebuffer
-            }
+            // VkFramebufferCreateInfo framebuffer_info = {};
+            // framebuffer_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+            // framebuffer_info.renderPass = swapchainContext.renderPass;
+            // framebuffer_info.attachmentCount = 1;
+            // framebuffer_info.pAttachments = attachments;
+            // framebuffer_info.width = vulkanContext.swapchain.extent.width;
+            // framebuffer_info.height = vulkanContext.swapchain.extent.height;
+            // framebuffer_info.layers = 1;
+            //
+            // if (vulkanContext.disp.createFramebuffer(&framebuffer_info, nullptr, &swapchain_image_swapchainContext.framebuffer) !=
+            //     VK_SUCCESS) {
+            //     return -1; // failed to create framebuffer
+            // }
 
             VkSemaphoreCreateInfo semaphore_info = {};
             semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
-            if (initData.disp.createSemaphore(&semaphore_info, nullptr, &swapchain_image_data.semaphoreFinished) !=
+            if (vulkanContext.disp.createSemaphore(&semaphore_info, nullptr, &swapchain_image_swapchainContext.semaphoreFinished) !=
                 VK_SUCCESS) {
                 std::cout << "failed to create sync objects\n";
                 return -1; // failed to create synchronization objects for a frame
@@ -391,22 +322,22 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int recordCommandBuffer(InitData &initData, RenderData &data) {
-        auto &current_frame_data = data.frameData.at(data.currentFrame);
+    int recordCommandBuffer(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
+        auto &current_frame_swapchainContext.= swapchainContext.frameData.at(swapchainContext.currentFrame);
 
         VkCommandBufferBeginInfo begin_info = {};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-        if (initData.disp.beginCommandBuffer(current_frame_data.commandBuffer, &begin_info) != VK_SUCCESS) {
+        if (vulkanContext.disp.beginCommandBuffer(current_frame_swapchainContext.commandBuffer, &begin_info) != VK_SUCCESS) {
             return -1; // failed to begin recording command buffer
         }
 
         VkRenderPassBeginInfo render_pass_info = {};
         render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        render_pass_info.renderPass = data.renderPass;
-        render_pass_info.framebuffer = data.swapchainImageData.at(data.currentSwapchainImage).framebuffer;
+        render_pass_info.renderPass = swapchainContext.renderPass;
+        render_pass_info.framebuffer = swapchainContext.swapchainImageData.at(swapchainContext.currentSwapchainImage).framebuffer;
         render_pass_info.renderArea.offset = {0, 0};
-        render_pass_info.renderArea.extent = initData.swapchain.extent;
+        render_pass_info.renderArea.extent = vulkanContext.swapchain.extent;
         VkClearValue clearColor{{{0.0f, 0.0f, 0.0f, 1.0f}}};
         render_pass_info.clearValueCount = 1;
         render_pass_info.pClearValues = &clearColor;
@@ -414,28 +345,29 @@ namespace salf::vk::detail {
         VkViewport viewport = {};
         viewport.x = 0.0f;
         viewport.y = 0.0f;
-        viewport.width = (float) initData.swapchain.extent.width;
-        viewport.height = (float) initData.swapchain.extent.height;
+        viewport.width = (float) vulkanContext.swapchain.extent.width;
+        viewport.height = (float) vulkanContext.swapchain.extent.height;
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 
         VkRect2D scissor = {};
         scissor.offset = {0, 0};
-        scissor.extent = initData.swapchain.extent;
+        scissor.extent = vulkanContext.swapchain.extent;
 
-        initData.disp.cmdSetViewport(current_frame_data.commandBuffer, 0, 1, &viewport);
-        initData.disp.cmdSetScissor(current_frame_data.commandBuffer, 0, 1, &scissor);
+        vulkanContext.disp.cmdSetViewport(current_frame_swapchainContext.commandBuffer, 0, 1, &viewport);
+        vulkanContext.disp.cmdSetScissor(current_frame_swapchainContext.commandBuffer, 0, 1, &scissor);
 
-        initData.disp.cmdBeginRenderPass(current_frame_data.commandBuffer, &render_pass_info, VK_SUBPASS_CONTENTS_INLINE);
+        vulkanContext.disp.cmdBeginRenderPass(current_frame_swapchainContext.commandBuffer, &render_pass_info,
+                                         VK_SUBPASS_CONTENTS_INLINE);
 
-        initData.disp.cmdBindPipeline(current_frame_data.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                  data.graphicsPipeline);
+        vulkanContext.disp.cmdBindPipeline(current_frame_swapchainContext.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                      swapchainContext.graphicsPipeline);
 
-        initData.disp.cmdDraw(current_frame_data.commandBuffer, 3, 1, 0, 0);
+        vulkanContext.disp.cmdDraw(current_frame_swapchainContext.commandBuffer, 3, 1, 0, 0);
 
-        initData.disp.cmdEndRenderPass(current_frame_data.commandBuffer);
+        vulkanContext.disp.cmdEndRenderPass(current_frame_swapchainContext.commandBuffer);
 
-        if (initData.disp.endCommandBuffer(current_frame_data.commandBuffer) != VK_SUCCESS) {
+        if (vulkanContext.disp.endCommandBuffer(current_frame_swapchainContext.commandBuffer) != VK_SUCCESS) {
             std::cout << "failed to record command buffer\n";
             return -1; // failed to record command buffer!
         }

@@ -6,7 +6,7 @@ namespace salf::vk {
     constexpr std::string_view SHADER_DIRECTORY = "resources/shaders/";
 
     enum class GraphicsPipeline {
-        PIPELINE2D,
+        UI,
         COUNT
     };
 

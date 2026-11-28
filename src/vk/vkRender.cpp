@@ -84,7 +84,7 @@ namespace salf::vk::detail {
             return -1;
         }
 
-        data.currentFrame = (data.currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+        data.currentFrame = (data.currentFrame + 1) % FRAMES_IN_FLIGHT;
         return 0;
     }
 }

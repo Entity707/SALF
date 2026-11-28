@@ -2,29 +2,25 @@
 #include <vulkan/vulkan_core.h>
 
 #include "vkManager.h"
-#include "GLFW/glfw3.h"
+#include "SDL3/SDL_video.h"
 
 namespace salf::vk::detail {
-    GLFWwindow *createWindowGlfw(const char *window_name = "", bool resize = true);
 
-    VkSurfaceKHR createSurfaceGlfw(VkInstance instance, GLFWwindow *window,
-                                   VkAllocationCallbacks *allocator = nullptr);
+    int deviceInitialization(VulkanContext &vulkanContext);
 
-    int deviceInitialization(InitData &initData);
+    int createSwapchain(VulkanContext &vulkanContext);
 
-    int createSwapchain(InitData &initData);
+    int getQueues(VulkanContext &vulkanContext);
 
-    int getQueues(InitData &initData, RenderData &data);
+    int createRenderPass(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
 
-    int createRenderPass(InitData &initData, RenderData &data);
+    int createGraphicsPipeline(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
 
-    int createGraphicsPipeline(InitData &initData, RenderData &data);
+    int createCommandPool(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
 
-    int createCommandPool(InitData &initData, RenderData &data);
+    int createFrameData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
 
-    int createFrameData(InitData &initData, RenderData &data);
+    int createSwapchainImageData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
 
-    int createSwapchainImageData(InitData &initData, RenderData &data);
-
-    int recordCommandBuffer(InitData &initData, RenderData &data);
+    int recordCommandBuffer(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
 }
