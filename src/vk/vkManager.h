@@ -7,13 +7,15 @@
 
 #include <VkBootstrap.h>
 
+#include "vkPipelines.h"
 #include "SDL3/SDL_video.h"
 
 namespace salf::vk {
     enum class Pipeline {
         UI
     };
-    struct Element2D{
+
+    struct Element2D {
         float pos[2];
         float size[2];
         float uvMin[2];
@@ -23,10 +25,13 @@ namespace salf::vk {
         uint16_t borderWidth;
         uint16_t flags;
     };
+
     static_assert(sizeof(Element2D) == 44);
 }
+
 namespace salf::vk::detail {
     constexpr int FRAMES_IN_FLIGHT = 2;
+
     struct AllocatedBuffer {
         VkBuffer buffer = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
@@ -48,13 +53,15 @@ namespace salf::vk::detail {
         VkSemaphore renderFinishedSemaphore = VK_NULL_HANDLE;
     };
 
-    struct SwapchainContext {//lasts until window change (e.g., resize)
+    struct SwapchainContext {
+        //lasts until window change (e.g., resize)
         vkb::Swapchain swapchain;
         std::vector<SwapchainImage> images;
         AllocatedImage depthImage;
     };
 
-    struct FrameData {//lasts for each frame
+    struct FrameData {
+        //lasts for each frame
         VkCommandPool commandPool = VK_NULL_HANDLE;
         VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
         VkSemaphore imageAvailableSemaphore = VK_NULL_HANDLE;
@@ -62,9 +69,10 @@ namespace salf::vk::detail {
         AllocatedBuffer element2DSSBO;
     };
 
-    struct VulkanContext {//lasts for the entire application
+    struct VulkanContext {
+        //lasts for the entire application
         vkb::Instance instance;
-        SDL_Window* window = nullptr;
+        SDL_Window *window = nullptr;
         VkSurfaceKHR surface = VK_NULL_HANDLE;
         vkb::PhysicalDevice physicalDevice;
         vkb::Device device;
@@ -76,15 +84,25 @@ namespace salf::vk::detail {
         SwapchainContext swapchain;
         FrameData frames[FRAMES_IN_FLIGHT];
         uint64_t frameNumber = 0;
+        std::vector<VkPipeline> graphicsPipelines;
+        std::vector<VkPipeline> computePipelines;
     };
+
+    inline VkPipeline getGraphicsPipeline(VulkanContext *vulkanContext, GraphicsPipeline graphicsPipeline) {
+        return vulkanContext->graphicsPipelines[static_cast<int>(graphicsPipeline)];
+    }
+
+    inline VkPipeline getComputePipeline(VulkanContext *vulkanContext, ComputePipeline computePipeline) {
+        return vulkanContext->computePipelines[static_cast<int>(computePipeline)];
+    }
 }
 
 
 class VkManager {
 public:
     int init();
+
 private:
-    static void vkInitFailed(char const* message);
+    salf::vk::detail::VulkanContext* vulkanContext;
+    static void vkInitFailed(char const *message);
 };
-
-

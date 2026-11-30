@@ -9,24 +9,26 @@
 #include "SDL3/SDL_vulkan.h"
 #include <vulkan/vk_enum_string_helper.h>
 
+#include "vkShaderCompiler.h"
+
 namespace {
-    std::vector<char> readFile(const std::string &filename) {
-        std::ifstream file(filename, std::ios::ate | std::ios::binary);
-
-        if (!file.is_open()) {
-            throw std::runtime_error("failed to open file!");
-        }
-
-        size_t file_size = (size_t) file.tellg();
-        std::vector<char> buffer(file_size);
-
-        file.seekg(0);
-        file.read(buffer.data(), static_cast<std::streamsize>(file_size));
-
-        file.close();
-
-        return buffer;
-    }
+    // std::vector<char> readFile(const std::string &filename) {
+    //     std::ifstream file(filename, std::ios::ate | std::ios::binary);
+    //
+    //     if (!file.is_open()) {
+    //         throw std::runtime_error("failed to open file");
+    //     }
+    //
+    //     size_t file_size = (size_t) file.tellg();
+    //     std::vector<char> buffer(file_size);
+    //
+    //     file.seekg(0);
+    //     file.read(buffer.data(), static_cast<std::streamsize>(file_size));
+    //
+    //     file.close();
+    //
+    //     return buffer;
+    // }
 
     SDL_Window *createWindow() {
         SDL_SetAppMetadata("SALF", "0.5.0", "SALF");
@@ -81,7 +83,8 @@ namespace salf::vk::detail {
         vkb::SwapchainBuilder swapchainBuilder{vulkanContext.device};
         auto swapchainReturn = swapchainBuilder.set_old_swapchain(vulkanContext.swapchain.swapchain).build();
         if (!swapchainReturn) {
-            util::logError((swapchainReturn.error().message() + " " + string_VkResult(swapchainReturn.vk_result())).c_str());
+            util::logError(
+                (swapchainReturn.error().message() + " " + string_VkResult(swapchainReturn.vk_result())).c_str());
             return -1;
         }
         vkb::destroy_swapchain(vulkanContext.swapchain.swapchain);
@@ -106,60 +109,37 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int createGraphicsPipeline(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
-        // auto vert_code = readFile(std::string() + "/resources/shaders/triangle.vert.spv");
-        // auto frag_code = readFile(std::string() + "/example/shaders/triangle.frag.spv");
-        //TODO: compile shaders
-        VkShaderModule vert_module = nullptr; //createShaderModule(init, vert_code);
-        VkShaderModule frag_module = nullptr; //createShaderModule(init, frag_code);
+    int createGraphicsPipeline(VulkanContext &vulkanContext, GraphicsPipeline graphicsPipeline) {
+        //TODO: make this work
+        VkShaderModule vertModule = createShaderModule(vulkanContext,
+                                                       graphicsShaderFiles[static_cast<int>(graphicsPipeline)][0],
+                                                       shaderc_vertex_shader);
+        VkShaderModule fragModule = createShaderModule(vulkanContext,
+                                                       graphicsShaderFiles[static_cast<int>(graphicsPipeline)][0],
+                                                       shaderc_vertex_shader);
+        VkPipelineShaderStageCreateInfo vertStageInfo = {};
+        vertStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        vertStageInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
+        vertStageInfo.module = vertModule;
+        vertStageInfo.pName = "main";
 
-        if (vert_module == VK_NULL_HANDLE || frag_module == VK_NULL_HANDLE) {
-            std::cout << "failed to create shader module\n";
-            return -1;
-        }
+        VkPipelineShaderStageCreateInfo fragStageInfo = {};
+        fragStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        fragStageInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+        fragStageInfo.module = fragModule;
+        fragStageInfo.pName = "main";
 
-        VkPipelineShaderStageCreateInfo vert_stage_info = {};
-        vert_stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        vert_stage_info.stage = VK_SHADER_STAGE_VERTEX_BIT;
-        vert_stage_info.module = vert_module;
-        vert_stage_info.pName = "main";
+        VkPipelineShaderStageCreateInfo shader_stages[] = {vertStageInfo, fragStageInfo};
 
-        VkPipelineShaderStageCreateInfo frag_stage_info = {};
-        frag_stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        frag_stage_info.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-        frag_stage_info.module = frag_module;
-        frag_stage_info.pName = "main";
+        VkPipelineVertexInputStateCreateInfo vertexInputInfo = {};
+        vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+        vertexInputInfo.vertexBindingDescriptionCount = 0;
+        vertexInputInfo.vertexAttributeDescriptionCount = 0;
 
-        VkPipelineShaderStageCreateInfo shader_stages[] = {vert_stage_info, frag_stage_info};
-
-        VkPipelineVertexInputStateCreateInfo vertex_input_info = {};
-        vertex_input_info.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-        vertex_input_info.vertexBindingDescriptionCount = 0;
-        vertex_input_info.vertexAttributeDescriptionCount = 0;
-
-        VkPipelineInputAssemblyStateCreateInfo input_assembly = {};
-        input_assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        input_assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        input_assembly.primitiveRestartEnable = VK_FALSE;
-
-        VkViewport viewport = {};
-        viewport.x = 0.0f;
-        viewport.y = 0.0f;
-        viewport.width = (float) vulkanContext.swapchain.extent.width;
-        viewport.height = (float) vulkanContext.swapchain.extent.height;
-        viewport.minDepth = 0.0f;
-        viewport.maxDepth = 1.0f;
-
-        VkRect2D scissor = {};
-        scissor.offset = {0, 0};
-        scissor.extent = vulkanContext.swapchain.extent;
-
-        VkPipelineViewportStateCreateInfo viewport_state = {};
-        viewport_state.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-        viewport_state.viewportCount = 1;
-        viewport_state.pViewports = &viewport;
-        viewport_state.scissorCount = 1;
-        viewport_state.pScissors = &scissor;
+        VkPipelineInputAssemblyStateCreateInfo inputAssembly = {};
+        inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+        inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        inputAssembly.primitiveRestartEnable = VK_FALSE;
 
         VkPipelineRasterizationStateCreateInfo rasterizer = {};
         rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
@@ -171,10 +151,10 @@ namespace salf::vk::detail {
         rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
         rasterizer.depthBiasEnable = VK_FALSE;
 
-        VkPipelineMultisampleStateCreateInfo multisampling = {};
-        multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        multisampling.sampleShadingEnable = VK_FALSE;
-        multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        // VkPipelineMultisampleStateCreateInfo multisampling = {};
+        // multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+        // multisampling.sampleShadingEnable = VK_FALSE;
+        // multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
 
         VkPipelineColorBlendAttachmentState colorBlendAttachment = {};
         colorBlendAttachment.colorWriteMask =
@@ -198,11 +178,6 @@ namespace salf::vk::detail {
         pipeline_layout_info.setLayoutCount = 0;
         pipeline_layout_info.pushConstantRangeCount = 0;
 
-        if (vulkanContext.disp.createPipelineLayout(&pipeline_layout_info, nullptr, &swapchainContext.pipelineLayout) != VK_SUCCESS) {
-            std::cout << "failed to create pipeline layout\n";
-            return -1; // failed to create pipeline layout
-        }
-
         std::vector<VkDynamicState> dynamic_states = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
 
         VkPipelineDynamicStateCreateInfo dynamic_info = {};
@@ -214,8 +189,8 @@ namespace salf::vk::detail {
         pipeline_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
         pipeline_info.stageCount = 2;
         pipeline_info.pStages = shader_stages;
-        pipeline_info.pVertexInputState = &vertex_input_info;
-        pipeline_info.pInputAssemblyState = &input_assembly;
+        pipeline_info.pVertexInputState = &vertexInputInfo;
+        pipeline_info.pInputAssemblyState = &inputAssembly;
         pipeline_info.pViewportState = &viewport_state;
         pipeline_info.pRasterizationState = &rasterizer;
         pipeline_info.pMultisampleState = &multisampling;
@@ -226,57 +201,63 @@ namespace salf::vk::detail {
         pipeline_info.subpass = 0;
         pipeline_info.basePipelineHandle = VK_NULL_HANDLE;
 
-        if (vulkanContext.disp.createGraphicsPipelines(VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &swapchainContext.graphicsPipeline) !=
-            VK_SUCCESS) {
-            std::cout << "failed to create pipline\n";
-            return -1; // failed to create graphics pipeline
-        }
-
-        vulkanContext.disp.destroyShaderModule(frag_module, nullptr);
-        vulkanContext.disp.destroyShaderModule(vert_module, nullptr);
+        VkPipeline pipeline;
+        if (vkCreateGraphicsPipelines(vulkanContext.device, VK_NULL_HANDLE, ) != VK_SUCCESS) {
+            util::logError("graphics pipeline creation failed"); //TODO: specify which one failed
+        };
+        vulkanContext.graphicsPipelines.push_back(pipeline);
         return 0;
     }
 
-    int createCommandPool(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
-        VkCommandPoolCreateInfo pool_info = {};
-        pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-        pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-        pool_info.queueFamilyIndex = vulkanContext.device.get_queue_index(vkb::QueueType::graphics).value();
+    int createComputePipeline(VulkanContext &vulkanContext, ComputePipeline computePipeline) {
+        return 0; //TODO: make this
+    }
 
-        if (vulkanContext.disp.createCommandPool(&pool_info, nullptr, &swapchainContext.commandPool) != VK_SUCCESS) {
-            std::cout << "failed to create command pool\n";
-            return -1; // failed to create command pool
+    int createPipelines(VulkanContext &vulkanContext) {
+        //TODO: do this for the compute shaders
+        for (int pipeline = 0; pipeline < static_cast<int>(GraphicsPipeline::COUNT); pipeline++) {
+            createGraphicsPipeline(vulkanContext, pipeline);
         }
+
         return 0;
     }
+
 
     int createFrameData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
-        swapchainContext.frameData.resize(FRAMES_IN_FLIGHT);
+        VkCommandPoolCreateInfo pool_info = {};
+        pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        pool_info.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+        pool_info.queueFamilyIndex = vulkanContext.device.get_queue_index(vkb::QueueType::graphics).value();
 
-        for (auto &frame: swapchainContext.frameData) {
+        VkSemaphoreCreateInfo semaphore_info = {};
+        semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+        VkFenceCreateInfo fence_info = {};
+        fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
+        for (auto &frame: vulkanContext.frames) {
+            if (vkCreateCommandPool(vulkanContext.device, &pool_info, nullptr, &frame.commandPool) != VK_SUCCESS) {
+                util::logError("command pool creation failed");
+                return -1;
+            }
             VkCommandBufferAllocateInfo allocInfo = {};
             allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-            allocInfo.commandPool = swapchainContext.commandPool;
+            allocInfo.commandPool = frame.commandPool;
             allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
             allocInfo.commandBufferCount = 1;
 
 
-            if (vulkanContext.disp.allocateCommandBuffers(&allocInfo, &frame.commandBuffer) != VK_SUCCESS) {
-                return -1; // failed to allocate command buffers;
+            if (vkAllocateCommandBuffers(vulkanContext.device, &allocInfo, &frame.commandBuffer) != VK_SUCCESS) {
+                util::logError("failed to allocate command buffers");
+                return -1;
             }
 
-            VkSemaphoreCreateInfo semaphore_info = {};
-            semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-            VkFenceCreateInfo fence_info = {};
-            fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-            fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-
-
-            if (vulkanContext.disp.createSemaphore(&semaphore_info, nullptr, &frame.semaphoreAvailable) != VK_SUCCESS ||
-                vulkanContext.disp.createFence(&fence_info, nullptr, &frame.fenceInFlight) != VK_SUCCESS) {
-                std::cout << "failed to create sync objects\n";
-                return -1; // failed to create synchronization objects for a frame
+            if (vkCreateSemaphore(vulkanContext.device, &semaphore_info, nullptr, &frame.imageAvailableSemaphore) !=
+                VK_SUCCESS ||
+                vkCreateFence(vulkanContext.device, &fence_info, nullptr, &frame.inFlightFence) != VK_SUCCESS) {
+                util::logError("failed to create sync objects");
+                return -1;
             }
         }
 
@@ -293,7 +274,8 @@ namespace salf::vk::detail {
             swapchainContext.swapchainImageData[i].swapchainImageView = image_and_views->second[i];
         }
 
-        for (auto &swapchain_image_swapchainContext. swapchainContext.swapchainImageData) {
+        for (auto &swapchain_image_swapchainContext. swapchainContext.swapchainImageData)
+        {
             VkImageView attachments[] = {swapchain_image_swapchainContext.swapchainImageView};
 
             // VkFramebufferCreateInfo framebuffer_info = {};
@@ -313,7 +295,8 @@ namespace salf::vk::detail {
             VkSemaphoreCreateInfo semaphore_info = {};
             semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
-            if (vulkanContext.disp.createSemaphore(&semaphore_info, nullptr, &swapchain_image_swapchainContext.semaphoreFinished) !=
+            if (vulkanContext.disp.createSemaphore(&semaphore_info, nullptr,
+                                                   &swapchain_image_swapchainContext.semaphoreFinished) !=
                 VK_SUCCESS) {
                 std::cout << "failed to create sync objects\n";
                 return -1; // failed to create synchronization objects for a frame
@@ -328,14 +311,16 @@ namespace salf::vk::detail {
         VkCommandBufferBeginInfo begin_info = {};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-        if (vulkanContext.disp.beginCommandBuffer(current_frame_swapchainContext.commandBuffer, &begin_info) != VK_SUCCESS) {
+        if (vulkanContext.disp.beginCommandBuffer(current_frame_swapchainContext.commandBuffer, &begin_info) !=
+            VK_SUCCESS) {
             return -1; // failed to begin recording command buffer
         }
 
         VkRenderPassBeginInfo render_pass_info = {};
         render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
         render_pass_info.renderPass = swapchainContext.renderPass;
-        render_pass_info.framebuffer = swapchainContext.swapchainImageData.at(swapchainContext.currentSwapchainImage).framebuffer;
+        render_pass_info.framebuffer = swapchainContext.swapchainImageData.at(swapchainContext.currentSwapchainImage).
+                framebuffer;
         render_pass_info.renderArea.offset = {0, 0};
         render_pass_info.renderArea.extent = vulkanContext.swapchain.extent;
         VkClearValue clearColor{{{0.0f, 0.0f, 0.0f, 1.0f}}};
@@ -358,10 +343,11 @@ namespace salf::vk::detail {
         vulkanContext.disp.cmdSetScissor(current_frame_swapchainContext.commandBuffer, 0, 1, &scissor);
 
         vulkanContext.disp.cmdBeginRenderPass(current_frame_swapchainContext.commandBuffer, &render_pass_info,
-                                         VK_SUBPASS_CONTENTS_INLINE);
+                                              VK_SUBPASS_CONTENTS_INLINE);
 
-        vulkanContext.disp.cmdBindPipeline(current_frame_swapchainContext.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                      swapchainContext.graphicsPipeline);
+        vulkanContext.disp.cmdBindPipeline(current_frame_swapchainContext.commandBuffer,
+                                           VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                           swapchainContext.graphicsPipeline);
 
         vulkanContext.disp.cmdDraw(current_frame_swapchainContext.commandBuffer, 3, 1, 0, 0);
 

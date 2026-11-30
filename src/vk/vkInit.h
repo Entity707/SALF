@@ -12,15 +12,15 @@ namespace salf::vk::detail {
 
     int getQueues(VulkanContext &vulkanContext);
 
-    int createRenderPass(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
+    int createRenderPass(VulkanContext &vulkanContext);
 
-    int createGraphicsPipeline(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
+    int createPipeline(VulkanContext &vulkanContext);
 
-    int createCommandPool(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
+    int createCommandPool(VulkanContext &vulkanContext);
 
-    int createFrameData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
+    int createFrameData(VulkanContext &vulkanContext);
 
-    int createSwapchainImageData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
+    int createSwapchainImageData(VulkanContext &vulkanContext);
 
-    int recordCommandBuffer(VulkanContext &vulkanContext, SwapchainContext &swapchainContext);
+    int recordCommandBuffer(VulkanContext &vulkanContext);
 }

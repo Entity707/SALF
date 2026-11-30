@@ -14,7 +14,7 @@
 
 
 namespace {
-    std::string readFile(const std::string &relativePath) {
+    std::string readFile(const std::string_view &relativePath) {
         std::filesystem::path path = std::filesystem::path(PROJECT_ROOT_DIR) / relativePath;
         std::ifstream file(path, std::ios::in);
 
@@ -40,24 +40,24 @@ namespace {
         return {result.cbegin(), result.cend()};
     }
 }
-namespace salf::vk::detail {
-    VkShaderModule createShaderModule(InitData &initData, std::string &relativePath, shaderc_shader_kind shaderKind) {
 
+namespace salf::vk::detail {
+    VkShaderModule createShaderModule(VulkanContext &vulkanContext, const std::string_view relativePath,
+                                      shaderc_shader_kind shaderKind) {
         std::string source = readFile(relativePath);
         std::string filename = std::filesystem::path(relativePath).filename().string();
 
         std::vector<uint32_t> spirv = compileGLSLToSPIRV(source, shaderKind, filename);
 
-        VkShaderModuleCreateInfo create_info = {};
-        create_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-        create_info.codeSize = spirv.size()*sizeof(uint32_t);
-        create_info.pCode = spirv.data();
+        VkShaderModuleCreateInfo createInfo = {};
+        createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+        createInfo.codeSize = spirv.size() * sizeof(uint32_t);
+        createInfo.pCode = spirv.data();
 
         VkShaderModule shaderModule;
-        if (initData.disp.createShaderModule(&create_info, nullptr, &shaderModule) != VK_SUCCESS) {
-            util::logError(("failed to create shader module for: " + relativePath).c_str());
+        if (vkCreateShaderModule(vulkanContext.device, &createInfo, nullptr, &shaderModule) != VK_SUCCESS) {
+            util::logError("failed to create shader module for: {}", relativePath);
         }
-
         return shaderModule;
     }
 }
