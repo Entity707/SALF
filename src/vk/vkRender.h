@@ -2,5 +2,6 @@
 #include "vkManager.h"
 
 namespace salf::vk::detail {
-    int drawFrame(InitData &initData, RenderData &data);
+    int drawFrame(VulkanContext& vulkanContext);
+    int recordCommandBuffer(VulkanContext& vulkanContext);
 }

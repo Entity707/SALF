@@ -26,6 +26,12 @@ namespace salf::vk {
         uint16_t flags;
     };
 
+    struct Element2DPush {
+        float ndcPerUnit[2];
+        float atlasTexels[2];
+        float sdfSpread;
+    };
+
     static_assert(sizeof(Element2D) == 44);
 }
 
@@ -67,6 +73,7 @@ namespace salf::vk::detail {
         VkSemaphore imageAvailableSemaphore = VK_NULL_HANDLE;
         VkFence inFlightFence = VK_NULL_HANDLE;
         AllocatedBuffer element2DSSBO;
+        VkDescriptorSet element2DSet = VK_NULL_HANDLE;
     };
 
     struct VulkanContext {
@@ -86,6 +93,15 @@ namespace salf::vk::detail {
         uint64_t frameNumber = 0;
         std::vector<VkPipeline> graphicsPipelines;
         std::vector<VkPipeline> computePipelines;
+
+        VkDescriptorSetLayout element2DSetLayout = VK_NULL_HANDLE;
+        VkPipelineLayout element2DPipelineLayout = VK_NULL_HANDLE;
+        VkSampleCountFlagBits sceneSamples = VK_SAMPLE_COUNT_1_BIT;
+        float element2DAtlasWidth;
+        float element2DAtlasHeight;
+        float element2DSDFSpread;
+        VkDescriptorPool element2DDescriptorPool = VK_NULL_HANDLE;
+        VkSampler atlasSampler = VK_NULL_HANDLE;
     };
 
     inline VkPipeline getGraphicsPipeline(VulkanContext *vulkanContext, GraphicsPipeline graphicsPipeline) {
@@ -103,6 +119,7 @@ public:
     int init();
 
 private:
-    salf::vk::detail::VulkanContext* vulkanContext;
+    salf::vk::detail::VulkanContext *vulkanContext;
+
     static void vkInitFailed(char const *message);
 };

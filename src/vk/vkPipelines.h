@@ -6,7 +6,8 @@ namespace salf::vk {
     constexpr std::string_view SHADER_DIRECTORY = "resources/shaders/";
 
     enum class GraphicsPipeline {
-        UI,
+        TOP2D,
+        BOTTOM2D,
         COUNT
     };
 
@@ -14,8 +15,12 @@ namespace salf::vk {
         COUNT
     };
 
-    constexpr std::array<std::array<std::string_view, 2>, static_cast<size_t>(GraphicsPipeline::COUNT)> graphicsShaderFiles = {
-        {"2d.vert", "2d.frag"}
+    constexpr std::array<std::array<std::string_view, 2>, static_cast<size_t>(GraphicsPipeline::COUNT)>
+    graphicsShaderFiles = {
+        {
+            {"2d.vert", "2d.frag"},
+            {"2d.vert", "2d.frag"}
+        }
     };
 
     constexpr std::array<std::string_view, static_cast<size_t>(GraphicsPipeline::COUNT)> computeShaderFiles = {

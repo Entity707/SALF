@@ -12,24 +12,6 @@
 #include "vkShaderCompiler.h"
 
 namespace {
-    // std::vector<char> readFile(const std::string &filename) {
-    //     std::ifstream file(filename, std::ios::ate | std::ios::binary);
-    //
-    //     if (!file.is_open()) {
-    //         throw std::runtime_error("failed to open file");
-    //     }
-    //
-    //     size_t file_size = (size_t) file.tellg();
-    //     std::vector<char> buffer(file_size);
-    //
-    //     file.seekg(0);
-    //     file.read(buffer.data(), static_cast<std::streamsize>(file_size));
-    //
-    //     file.close();
-    //
-    //     return buffer;
-    // }
-
     SDL_Window *createWindow() {
         SDL_SetAppMetadata("SALF", "0.5.0", "SALF");
         SDL_InitSubSystem(SDL_INIT_VIDEO);
@@ -44,10 +26,259 @@ namespace {
         }
         return surface;
     }
+
+    int createElement2DPipelineLayout(salf::vk::detail::VulkanContext &vulkanContext) {
+        VkDescriptorSetLayoutBinding bindings[2] = {};
+        bindings[0].binding = 0;
+        bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        bindings[0].descriptorCount = 1;
+        bindings[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+        bindings[1].binding = 1;
+        bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindings[1].descriptorCount = 1;
+        bindings[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+        VkDescriptorSetLayoutCreateInfo setInfo = {};
+        setInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        setInfo.bindingCount = 2;
+        setInfo.pBindings = bindings;
+        if (vkCreateDescriptorSetLayout(vulkanContext.device, &setInfo, nullptr, &vulkanContext.element2DSetLayout) !=
+            VK_SUCCESS) {
+            salf::util::logError("descriptor set layout creation failed");
+            return -1;
+        }
+
+        VkPushConstantRange pcRange = {};
+        pcRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+        pcRange.offset = 0;
+        pcRange.size = 20;
+
+        VkPipelineLayoutCreateInfo layoutInfo = {};
+        layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        layoutInfo.setLayoutCount = 1;
+        layoutInfo.pSetLayouts = &vulkanContext.element2DSetLayout;
+        layoutInfo.pushConstantRangeCount = 1;
+        layoutInfo.pPushConstantRanges = &pcRange;
+        if (vkCreatePipelineLayout(vulkanContext.device, &layoutInfo, nullptr, &vulkanContext.element2DPipelineLayout)
+            != VK_SUCCESS) {
+            salf::util::logError("pipeline layout creation failed");
+            return -1;
+        }
+        return 0;
+    }
+
+    int createElement2DDescriptors(salf::vk::detail::VulkanContext &vulkanContext, VkImageView atlasView) {
+        VkSamplerCreateInfo samplerInfo = {};
+        samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+        samplerInfo.magFilter = VK_FILTER_LINEAR;
+        samplerInfo.minFilter = VK_FILTER_LINEAR;
+        samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.maxLod = 0.0f; // no mips
+        samplerInfo.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
+        if (vkCreateSampler(vulkanContext.device, &samplerInfo, nullptr, &vulkanContext.atlasSampler) != VK_SUCCESS) {
+            salf::util::logError("atlas sampler creation failed");
+            return -1;
+        }
+
+        VkDescriptorPoolSize poolSizes[2] = {};
+        poolSizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        poolSizes[0].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+        poolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        poolSizes[1].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+
+        VkDescriptorPoolCreateInfo poolInfo = {};
+        poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+        poolInfo.maxSets = salf::vk::detail::FRAMES_IN_FLIGHT;
+        poolInfo.poolSizeCount = 2;
+        poolInfo.pPoolSizes = poolSizes;
+        if (vkCreateDescriptorPool(vulkanContext.device, &poolInfo, nullptr, &vulkanContext.element2DDescriptorPool) !=
+            VK_SUCCESS) {
+            salf::util::logError("descriptor pool creation failed");
+            return -1;
+        }
+
+        VkDescriptorSetLayout layouts[salf::vk::detail::FRAMES_IN_FLIGHT];
+        for (auto &l: layouts) l = vulkanContext.element2DSetLayout;
+
+        VkDescriptorSet sets[salf::vk::detail::FRAMES_IN_FLIGHT];
+        VkDescriptorSetAllocateInfo allocInfo = {};
+        allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        allocInfo.descriptorPool = vulkanContext.element2DDescriptorPool;
+        allocInfo.descriptorSetCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+        allocInfo.pSetLayouts = layouts;
+        if (vkAllocateDescriptorSets(vulkanContext.device, &allocInfo, sets) != VK_SUCCESS) {
+            salf::util::logError("descriptor set allocation failed");
+            return -1;
+        }
+
+        VkDescriptorImageInfo imageInfo = {};
+        imageInfo.sampler = vulkanContext.atlasSampler;
+        imageInfo.imageView = atlasView;
+        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+        for (uint32_t i = 0; i < salf::vk::detail::FRAMES_IN_FLIGHT; i++) {
+            vulkanContext.frames[i].element2DSet = sets[i];
+
+            VkDescriptorBufferInfo bufferInfo = {};
+            bufferInfo.buffer = vulkanContext.frames[i].element2DSSBO.buffer;
+            bufferInfo.offset = 0;
+            bufferInfo.range = VK_WHOLE_SIZE;
+
+            VkWriteDescriptorSet writes[2] = {};
+            writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[0].dstSet = sets[i];
+            writes[0].dstBinding = 0;
+            writes[0].descriptorCount = 1;
+            writes[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            writes[0].pBufferInfo = &bufferInfo;
+
+            writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[1].dstSet = sets[i];
+            writes[1].dstBinding = 1;
+            writes[1].descriptorCount = 1;
+            writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[1].pImageInfo = &imageInfo;
+
+            vkUpdateDescriptorSets(vulkanContext.device, 2, writes, 0, nullptr);
+        }
+        return 0;
+    }
+
+    void destroyElement2DDescriptors(salf::vk::detail::VulkanContext &vulkanContext) {
+        vkDestroyDescriptorPool(vulkanContext.device, vulkanContext.element2DDescriptorPool, nullptr);
+        vkDestroySampler(vulkanContext.device, vulkanContext.atlasSampler, nullptr);
+        vulkanContext.element2DDescriptorPool = VK_NULL_HANDLE;
+        vulkanContext.atlasSampler = VK_NULL_HANDLE;
+    }
+
+    int createGraphicsPipeline2D(salf::vk::detail::VulkanContext &vulkanContext, salf::vk::GraphicsPipeline graphicsPipeline, bool isTop) {
+        if (vulkanContext.element2DPipelineLayout == VK_NULL_HANDLE && createElement2DPipelineLayout(vulkanContext) !=
+            0)
+            return -1;
+
+        const VkFormat colorFormat = isTop
+                                         ? vulkanContext.swapchain.swapchain.image_format
+                                         : VK_FORMAT_R16G16B16A16_SFLOAT;
+        const VkFormat depthFormat = isTop ? VK_FORMAT_UNDEFINED : vulkanContext.swapchain.depthImage.format;
+        const VkSampleCountFlagBits samples = isTop ? VK_SAMPLE_COUNT_1_BIT : vulkanContext.sceneSamples;
+        const VkBool32 convertToLinear = isTop ? VK_FALSE : VK_TRUE;
+
+        const int idx = static_cast<int>(graphicsPipeline);
+        VkShaderModule vertModule = salf::vk::detail::createShaderModule(vulkanContext, salf::vk::graphicsShaderFiles[idx][0],
+                                                                         shaderc_vertex_shader);
+        VkShaderModule fragModule = salf::vk::detail::createShaderModule(vulkanContext, salf::vk::graphicsShaderFiles[idx][1],
+                                                                         shaderc_fragment_shader);
+
+        VkSpecializationMapEntry specEntry = {0, 0, sizeof(VkBool32)};
+        VkSpecializationInfo specInfo = {1, &specEntry, sizeof(VkBool32), &convertToLinear};
+
+        VkPipelineShaderStageCreateInfo stages[2] = {};
+        stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+        stages[0].module = vertModule;
+        stages[0].pName = "main";
+        stages[0].pSpecializationInfo = &specInfo;
+        stages[1] = stages[0];
+        stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+        stages[1].module = fragModule;
+
+        VkPipelineVertexInputStateCreateInfo vertexInput = {};
+        vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+        VkPipelineInputAssemblyStateCreateInfo inputAssembly = {};
+        inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+        inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+        inputAssembly.primitiveRestartEnable = VK_FALSE;
+
+        VkPipelineViewportStateCreateInfo viewportState = {};
+        viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+        viewportState.viewportCount = 1;
+        viewportState.scissorCount = 1;
+
+        VkPipelineRasterizationStateCreateInfo rasterizer = {};
+        rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+        rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+        rasterizer.cullMode = VK_CULL_MODE_NONE;
+        rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
+        rasterizer.lineWidth = 1.0f;
+
+        VkPipelineMultisampleStateCreateInfo multisampling = {};
+        multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+        multisampling.rasterizationSamples = samples;
+
+        VkPipelineDepthStencilStateCreateInfo depthStencil = {};
+        depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+        depthStencil.depthTestEnable = VK_FALSE;
+        depthStencil.depthWriteEnable = VK_FALSE;
+
+        VkPipelineColorBlendAttachmentState blendAttachment = {};
+        blendAttachment.blendEnable = VK_TRUE;
+        blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        blendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        blendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+        blendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        blendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        blendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+        blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                                         VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+
+        VkPipelineColorBlendStateCreateInfo colorBlend = {};
+        colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+        colorBlend.attachmentCount = 1;
+        colorBlend.pAttachments = &blendAttachment;
+
+        VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+        VkPipelineDynamicStateCreateInfo dynamicInfo = {};
+        dynamicInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+        dynamicInfo.dynamicStateCount = 2;
+        dynamicInfo.pDynamicStates = dynamicStates;
+
+        VkPipelineRenderingCreateInfo renderingInfo = {};
+        renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+        renderingInfo.colorAttachmentCount = 1;
+        renderingInfo.pColorAttachmentFormats = &colorFormat;
+        renderingInfo.depthAttachmentFormat = depthFormat;
+
+        VkGraphicsPipelineCreateInfo pipelineInfo = {};
+        pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+        pipelineInfo.pNext = &renderingInfo;
+        pipelineInfo.stageCount = 2;
+        pipelineInfo.pStages = stages;
+        pipelineInfo.pVertexInputState = &vertexInput;
+        pipelineInfo.pInputAssemblyState = &inputAssembly;
+        pipelineInfo.pViewportState = &viewportState;
+        pipelineInfo.pRasterizationState = &rasterizer;
+        pipelineInfo.pMultisampleState = &multisampling;
+        pipelineInfo.pDepthStencilState = &depthStencil;
+        pipelineInfo.pColorBlendState = &colorBlend;
+        pipelineInfo.pDynamicState = &dynamicInfo;
+        pipelineInfo.layout = vulkanContext.element2DPipelineLayout;
+        pipelineInfo.renderPass = VK_NULL_HANDLE; // dynamic rendering
+        pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
+
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        VkResult result = vkCreateGraphicsPipelines(vulkanContext.device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr,
+                                                    &pipeline);
+
+        vkDestroyShaderModule(vulkanContext.device, vertModule, nullptr);
+        vkDestroyShaderModule(vulkanContext.device, fragModule, nullptr);
+
+        if (result != VK_SUCCESS) {
+            salf::util::logError("graphics pipeline creation failed");
+            return -1;
+        }
+        vulkanContext.graphicsPipelines.push_back(pipeline);
+        return 0;
+    }
+
+
 }
 
 namespace salf::vk::detail {
-    int deviceInitialization(VulkanContext &vulkanContext) {
+    int deviceInit(VulkanContext &vulkanContext) {
         vulkanContext.window = createWindow();
 
         vkb::InstanceBuilder instanceBuilder;
@@ -109,121 +340,12 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int createGraphicsPipeline(VulkanContext &vulkanContext, GraphicsPipeline graphicsPipeline) {
-        //TODO: make this work
-        VkShaderModule vertModule = createShaderModule(vulkanContext,
-                                                       graphicsShaderFiles[static_cast<int>(graphicsPipeline)][0],
-                                                       shaderc_vertex_shader);
-        VkShaderModule fragModule = createShaderModule(vulkanContext,
-                                                       graphicsShaderFiles[static_cast<int>(graphicsPipeline)][0],
-                                                       shaderc_vertex_shader);
-        VkPipelineShaderStageCreateInfo vertStageInfo = {};
-        vertStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        vertStageInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
-        vertStageInfo.module = vertModule;
-        vertStageInfo.pName = "main";
-
-        VkPipelineShaderStageCreateInfo fragStageInfo = {};
-        fragStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        fragStageInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-        fragStageInfo.module = fragModule;
-        fragStageInfo.pName = "main";
-
-        VkPipelineShaderStageCreateInfo shader_stages[] = {vertStageInfo, fragStageInfo};
-
-        VkPipelineVertexInputStateCreateInfo vertexInputInfo = {};
-        vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-        vertexInputInfo.vertexBindingDescriptionCount = 0;
-        vertexInputInfo.vertexAttributeDescriptionCount = 0;
-
-        VkPipelineInputAssemblyStateCreateInfo inputAssembly = {};
-        inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        inputAssembly.primitiveRestartEnable = VK_FALSE;
-
-        VkPipelineRasterizationStateCreateInfo rasterizer = {};
-        rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-        rasterizer.depthClampEnable = VK_FALSE;
-        rasterizer.rasterizerDiscardEnable = VK_FALSE;
-        rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
-        rasterizer.lineWidth = 1.0f;
-        rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
-        rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
-        rasterizer.depthBiasEnable = VK_FALSE;
-
-        // VkPipelineMultisampleStateCreateInfo multisampling = {};
-        // multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        // multisampling.sampleShadingEnable = VK_FALSE;
-        // multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-
-        VkPipelineColorBlendAttachmentState colorBlendAttachment = {};
-        colorBlendAttachment.colorWriteMask =
-                VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT |
-                VK_COLOR_COMPONENT_A_BIT;
-        colorBlendAttachment.blendEnable = VK_FALSE;
-
-        VkPipelineColorBlendStateCreateInfo colorBlending = {};
-        colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-        colorBlending.logicOpEnable = VK_FALSE;
-        colorBlending.logicOp = VK_LOGIC_OP_COPY;
-        colorBlending.attachmentCount = 1;
-        colorBlending.pAttachments = &colorBlendAttachment;
-        colorBlending.blendConstants[0] = 0.0f;
-        colorBlending.blendConstants[1] = 0.0f;
-        colorBlending.blendConstants[2] = 0.0f;
-        colorBlending.blendConstants[3] = 0.0f;
-
-        VkPipelineLayoutCreateInfo pipeline_layout_info = {};
-        pipeline_layout_info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-        pipeline_layout_info.setLayoutCount = 0;
-        pipeline_layout_info.pushConstantRangeCount = 0;
-
-        std::vector<VkDynamicState> dynamic_states = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
-
-        VkPipelineDynamicStateCreateInfo dynamic_info = {};
-        dynamic_info.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-        dynamic_info.dynamicStateCount = static_cast<uint32_t>(dynamic_states.size());
-        dynamic_info.pDynamicStates = dynamic_states.swapchainContext.);
-
-        VkGraphicsPipelineCreateInfo pipeline_info = {};
-        pipeline_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-        pipeline_info.stageCount = 2;
-        pipeline_info.pStages = shader_stages;
-        pipeline_info.pVertexInputState = &vertexInputInfo;
-        pipeline_info.pInputAssemblyState = &inputAssembly;
-        pipeline_info.pViewportState = &viewport_state;
-        pipeline_info.pRasterizationState = &rasterizer;
-        pipeline_info.pMultisampleState = &multisampling;
-        pipeline_info.pColorBlendState = &colorBlending;
-        pipeline_info.pDynamicState = &dynamic_info;
-        pipeline_info.layout = swapchainContext.pipelineLayout;
-        pipeline_info.renderPass = swapchainContext.renderPass;
-        pipeline_info.subpass = 0;
-        pipeline_info.basePipelineHandle = VK_NULL_HANDLE;
-
-        VkPipeline pipeline;
-        if (vkCreateGraphicsPipelines(vulkanContext.device, VK_NULL_HANDLE, ) != VK_SUCCESS) {
-            util::logError("graphics pipeline creation failed"); //TODO: specify which one failed
-        };
-        vulkanContext.graphicsPipelines.push_back(pipeline);
-        return 0;
-    }
-
-    int createComputePipeline(VulkanContext &vulkanContext, ComputePipeline computePipeline) {
-        return 0; //TODO: make this
-    }
-
     int createPipelines(VulkanContext &vulkanContext) {
-        //TODO: do this for the compute shaders
-        for (int pipeline = 0; pipeline < static_cast<int>(GraphicsPipeline::COUNT); pipeline++) {
-            createGraphicsPipeline(vulkanContext, pipeline);
-        }
-
         return 0;
     }
 
 
-    int createFrameData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
+    int createFrameData(VulkanContext &vulkanContext) {
         VkCommandPoolCreateInfo pool_info = {};
         pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         pool_info.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
@@ -264,100 +386,32 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int createSwapchainImageData(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
-        swapchainContext.swapchainImageData.resize(vulkanContext.swapchain.image_count);
+    int createSwapchainImageData(VulkanContext &vulkanContext) {
+        SwapchainContext &swapchainContext = vulkanContext.swapchain;
 
-        auto image_and_views = vulkanContext.swapchain.get_images_and_image_views();
-
-        for (uint32_t i = 0; i < vulkanContext.swapchain.image_count; i++) {
-            swapchainContext.swapchainImageData[i].swapchainImage = image_and_views->first[i];
-            swapchainContext.swapchainImageData[i].swapchainImageView = image_and_views->second[i];
+        auto images = swapchainContext.swapchain.get_images();
+        auto views = swapchainContext.swapchain.get_image_views();
+        if (!images || !views) {
+            util::logError("failed to create swapchain images");
+            return -1;
         }
 
-        for (auto &swapchain_image_swapchainContext. swapchainContext.swapchainImageData)
-        {
-            VkImageView attachments[] = {swapchain_image_swapchainContext.swapchainImageView};
+        swapchainContext.images.resize(swapchainContext.swapchain.image_count);
+        for (uint32_t i = 0; i < swapchainContext.swapchain.image_count; i++) {
+            swapchainContext.images[i].image = images.value()[i];
+            swapchainContext.images[i].imageView = views.value()[i];
 
-            // VkFramebufferCreateInfo framebuffer_info = {};
-            // framebuffer_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-            // framebuffer_info.renderPass = swapchainContext.renderPass;
-            // framebuffer_info.attachmentCount = 1;
-            // framebuffer_info.pAttachments = attachments;
-            // framebuffer_info.width = vulkanContext.swapchain.extent.width;
-            // framebuffer_info.height = vulkanContext.swapchain.extent.height;
-            // framebuffer_info.layers = 1;
-            //
-            // if (vulkanContext.disp.createFramebuffer(&framebuffer_info, nullptr, &swapchain_image_swapchainContext.framebuffer) !=
-            //     VK_SUCCESS) {
-            //     return -1; // failed to create framebuffer
-            // }
-
-            VkSemaphoreCreateInfo semaphore_info = {};
-            semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-            if (vulkanContext.disp.createSemaphore(&semaphore_info, nullptr,
-                                                   &swapchain_image_swapchainContext.semaphoreFinished) !=
+            VkSemaphoreCreateInfo semaphoreInfo = {};
+            semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+            if (vkCreateSemaphore(vulkanContext.device, &semaphoreInfo, nullptr,
+                                  &swapchainContext.images[i].renderFinishedSemaphore) !=
                 VK_SUCCESS) {
-                std::cout << "failed to create sync objects\n";
-                return -1; // failed to create synchronization objects for a frame
+                util::logError("failed to create sync objects");
+                return -1;
             }
         }
         return 0;
     }
 
-    int recordCommandBuffer(VulkanContext &vulkanContext, SwapchainContext &swapchainContext) {
-        auto &current_frame_swapchainContext.= swapchainContext.frameData.at(swapchainContext.currentFrame);
 
-        VkCommandBufferBeginInfo begin_info = {};
-        begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-
-        if (vulkanContext.disp.beginCommandBuffer(current_frame_swapchainContext.commandBuffer, &begin_info) !=
-            VK_SUCCESS) {
-            return -1; // failed to begin recording command buffer
-        }
-
-        VkRenderPassBeginInfo render_pass_info = {};
-        render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        render_pass_info.renderPass = swapchainContext.renderPass;
-        render_pass_info.framebuffer = swapchainContext.swapchainImageData.at(swapchainContext.currentSwapchainImage).
-                framebuffer;
-        render_pass_info.renderArea.offset = {0, 0};
-        render_pass_info.renderArea.extent = vulkanContext.swapchain.extent;
-        VkClearValue clearColor{{{0.0f, 0.0f, 0.0f, 1.0f}}};
-        render_pass_info.clearValueCount = 1;
-        render_pass_info.pClearValues = &clearColor;
-
-        VkViewport viewport = {};
-        viewport.x = 0.0f;
-        viewport.y = 0.0f;
-        viewport.width = (float) vulkanContext.swapchain.extent.width;
-        viewport.height = (float) vulkanContext.swapchain.extent.height;
-        viewport.minDepth = 0.0f;
-        viewport.maxDepth = 1.0f;
-
-        VkRect2D scissor = {};
-        scissor.offset = {0, 0};
-        scissor.extent = vulkanContext.swapchain.extent;
-
-        vulkanContext.disp.cmdSetViewport(current_frame_swapchainContext.commandBuffer, 0, 1, &viewport);
-        vulkanContext.disp.cmdSetScissor(current_frame_swapchainContext.commandBuffer, 0, 1, &scissor);
-
-        vulkanContext.disp.cmdBeginRenderPass(current_frame_swapchainContext.commandBuffer, &render_pass_info,
-                                              VK_SUBPASS_CONTENTS_INLINE);
-
-        vulkanContext.disp.cmdBindPipeline(current_frame_swapchainContext.commandBuffer,
-                                           VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                           swapchainContext.graphicsPipeline);
-
-        vulkanContext.disp.cmdDraw(current_frame_swapchainContext.commandBuffer, 3, 1, 0, 0);
-
-        vulkanContext.disp.cmdEndRenderPass(current_frame_swapchainContext.commandBuffer);
-
-        if (vulkanContext.disp.endCommandBuffer(current_frame_swapchainContext.commandBuffer) != VK_SUCCESS) {
-            std::cout << "failed to record command buffer\n";
-            return -1; // failed to record command buffer!
-        }
-
-        return 0;
-    }
 }
