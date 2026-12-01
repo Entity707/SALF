@@ -13,3 +13,4 @@ highway: https://github.com/google/highway/releases
 vma: https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/releases
 glm: https://github.com/g-truc/glm/releases
 hwloc: https://www-lb.open-mpi.org/software/hwloc
+moodycamel concurrentqueue: https://github.com/cameron314/concurrentqueue/blob/master/concurrentqueue.h

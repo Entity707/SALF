@@ -21,8 +21,8 @@ namespace {
 
     VkSurfaceKHR createSurface(VkInstance instance, SDL_Window *window) {
         VkSurfaceKHR surface = VK_NULL_HANDLE;
-        if (SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
-            salf::util::logError("failed to create surface");
+        if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
+            salf::util::logError("failed to create surface: {}", SDL_GetError());
         }
         return surface;
     }
@@ -154,7 +154,8 @@ namespace {
         vulkanContext.atlasSampler = VK_NULL_HANDLE;
     }
 
-    int createGraphicsPipeline2D(salf::vk::detail::VulkanContext &vulkanContext, salf::vk::GraphicsPipeline graphicsPipeline, bool isTop) {
+    int createGraphicsPipeline2D(salf::vk::detail::VulkanContext &vulkanContext,
+                                 salf::vk::GraphicsPipeline graphicsPipeline, bool isTop) {
         if (vulkanContext.element2DPipelineLayout == VK_NULL_HANDLE && createElement2DPipelineLayout(vulkanContext) !=
             0)
             return -1;
@@ -167,10 +168,12 @@ namespace {
         const VkBool32 convertToLinear = isTop ? VK_FALSE : VK_TRUE;
 
         const int idx = static_cast<int>(graphicsPipeline);
-        VkShaderModule vertModule = salf::vk::detail::createShaderModule(vulkanContext, salf::vk::graphicsShaderFiles[idx][0],
-                                                                         shaderc_vertex_shader);
-        VkShaderModule fragModule = salf::vk::detail::createShaderModule(vulkanContext, salf::vk::graphicsShaderFiles[idx][1],
-                                                                         shaderc_fragment_shader);
+        VkShaderModule vertModule = salf::vk::detail::createShaderModule(
+            vulkanContext, salf::vk::graphicsShaderFiles[idx][0],
+            shaderc_vertex_shader);
+        VkShaderModule fragModule = salf::vk::detail::createShaderModule(
+            vulkanContext, salf::vk::graphicsShaderFiles[idx][1],
+            shaderc_fragment_shader);
 
         VkSpecializationMapEntry specEntry = {0, 0, sizeof(VkBool32)};
         VkSpecializationInfo specInfo = {1, &specEntry, sizeof(VkBool32), &convertToLinear};
@@ -273,8 +276,6 @@ namespace {
         vulkanContext.graphicsPipelines.push_back(pipeline);
         return 0;
     }
-
-
 }
 
 namespace salf::vk::detail {
@@ -282,14 +283,17 @@ namespace salf::vk::detail {
         vulkanContext.window = createWindow();
 
         vkb::InstanceBuilder instanceBuilder;
-        auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers().build();
+        Uint32 count;
+        char const *const*instanceExtensions = SDL_Vulkan_GetInstanceExtensions(&count);
+        auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers().
+                enable_extensions(count, instanceExtensions).require_api_version(1, 3, 0).build();
         if (!instanceReturn) {
             util::logError(instanceReturn.error().message().c_str());
             return -1;
         }
         vulkanContext.instance = instanceReturn.value();
 
-        vulkanContext.surface = createSurface(vulkanContext.instance, vulkanContext.window);
+        vulkanContext.surface = createSurface(vulkanContext.instance.instance, vulkanContext.window);
 
         vkb::PhysicalDeviceSelector physicalDeviceSelector(vulkanContext.instance);
 
@@ -412,6 +416,4 @@ namespace salf::vk::detail {
         }
         return 0;
     }
-
-
 }

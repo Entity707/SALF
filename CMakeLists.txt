@@ -19,7 +19,7 @@ set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
 set(SDL_POWER OFF CACHE BOOL "" FORCE)
 set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
 set(SDL_VULKAN ON CACHE BOOL "" FORCE)
-set(SDL_ASSERTIONS "disabled" CACHE STRING "" FORCE)
+set(SDL_ASSERTIONS "release" CACHE STRING "" FORCE)#[[disabled, enabled, release, and paranoid]]
 set(SDL_ASSEMBLY ON CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -76,18 +76,18 @@ set(VMA_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/VulkanMemoryAllocator EXCLUDE_FROM_ALL)
 
 include(ExternalProject)
-set(HWLOC_PREFIX      "${CMAKE_CURRENT_BINARY_DIR}/hwloc-build")
+set(HWLOC_PREFIX "${CMAKE_CURRENT_BINARY_DIR}/hwloc-build")
 set(HWLOC_INSTALL_DIR "${HWLOC_PREFIX}/install")
 set(HWLOC_INCLUDE_DIR "${HWLOC_INSTALL_DIR}/include")
-set(HWLOC_LIBRARY     "${HWLOC_INSTALL_DIR}/lib/libhwloc.a")
+set(HWLOC_LIBRARY "${HWLOC_INSTALL_DIR}/lib/libhwloc.a")
 
 find_package(Vulkan REQUIRED COMPONENTS shaderc_combined)
 
 file(MAKE_DIRECTORY "${HWLOC_INCLUDE_DIR}")
 
 ExternalProject_Add(hwloc_external
-        SOURCE_DIR        "${CMAKE_CURRENT_SOURCE_DIR}/external/hwloc"
-        PREFIX            "${HWLOC_PREFIX}"
+        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/hwloc"
+        PREFIX "${HWLOC_PREFIX}"
         CONFIGURE_COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/external/hwloc/configure"
         --prefix=${HWLOC_INSTALL_DIR}
         --enable-static
@@ -95,14 +95,14 @@ ExternalProject_Add(hwloc_external
         --disable-cairo
         --disable-libxml2
         --disable-io
-        BUILD_COMMAND     make -j
-        INSTALL_COMMAND   make install
-        BUILD_BYPRODUCTS  "${HWLOC_LIBRARY}"
+        BUILD_COMMAND make -j
+        INSTALL_COMMAND make install
+        BUILD_BYPRODUCTS "${HWLOC_LIBRARY}"
 )
 
 add_library(hwloc STATIC IMPORTED GLOBAL)
 set_target_properties(hwloc PROPERTIES
-        IMPORTED_LOCATION             "${HWLOC_LIBRARY}"
+        IMPORTED_LOCATION "${HWLOC_LIBRARY}"
         INTERFACE_INCLUDE_DIRECTORIES "${HWLOC_INCLUDE_DIR}"
 )
 
@@ -136,6 +136,8 @@ add_executable(generateSinCache
 )
 add_executable(generateAtanCache
         tools/atanCacheGenerator.cpp
+        src/input/inputHandler.cpp
+        src/input/inputHandler.h
 )
 
 
@@ -146,7 +148,9 @@ target_compile_definitions(SALF PRIVATE
         $<$<PLATFORM_ID:Windows>:NOMINMAX WIN32_LEAN_AND_MEAN>
 )
 
-target_include_directories(SALF PRIVATE external/tinygltf)
+target_include_directories(SALF PRIVATE
+        external/tinygltf
+        external/concurrentQueue)
 
 target_link_libraries(SALF PRIVATE
         Vulkan::Vulkan
@@ -171,11 +175,11 @@ target_link_libraries(SALF PRIVATE
 
 target_compile_definitions(SALF PRIVATE PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}")
 
-if(APPLE)
+if (APPLE)
     target_link_libraries(SALF PRIVATE
-        "-framework IOKit"
-        "-framework CoreFoundation"
-        "-framework CoreAudio"
-        "-framework AudioToolbox"
+            "-framework IOKit"
+            "-framework CoreFoundation"
+            "-framework CoreAudio"
+            "-framework AudioToolbox"
     )
-endif()
+endif ()

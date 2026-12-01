@@ -10,7 +10,7 @@
 
 int VkManager::init() {
     vulkanContext = new salf::vk::detail::VulkanContext();
-    if (0 != salf::vk::detail::deviceInitialization(*vulkanContext)) {
+    if (0 != salf::vk::detail::deviceInit(*vulkanContext)) {
         vkInitFailed("device init failed");
         return -1;
     }
@@ -22,18 +22,10 @@ int VkManager::init() {
         vkInitFailed("get queues failed");
         return -1;
     }
-    if (0 != salf::vk::detail::createRenderPass(*vulkanContext)) {
-        vkInitFailed("create render pass failed");
-        return -1;
-    }
-    if (0 != salf::vk::detail::createPipeline(*vulkanContext)) {
+    if (0 != salf::vk::detail::createPipelines(*vulkanContext)) {
         vkInitFailed("create graphics pipeline failed");
         return -1;
 
-    }
-    if (0 != salf::vk::detail::createCommandPool(*vulkanContext)) {
-        vkInitFailed("create command pool failed");
-        return -1;
     }
     if (0 != salf::vk::detail::createFrameData(*vulkanContext)) {
         vkInitFailed("create frame data failed");
@@ -44,17 +36,7 @@ int VkManager::init() {
         return -1;
     }
 
-    // while (!glfwWindowShouldClose(vulkanContext.window)) {
-    //     glfwPollEvents();
-    //     int res = salf::vk::detail::drawFrame(vulkanContext);
-    //     if (res != 0) {
-    //         salf::util::logError("frame failed");
-    //         return -1;
-    //     }
-    // }
-    // vulkanContext.disp.deviceWaitIdle();
-
-    salf::vk::detail::cleanup(vulkanContext);
+    salf::vk::detail::cleanup(*vulkanContext);
     return 0;
 }
 
