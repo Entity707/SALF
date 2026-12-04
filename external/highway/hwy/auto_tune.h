@@ -18,7 +18,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>  // memmove
+#include <../../frozen/include/string.h>
 
 #include <cmath>
 #include <vector>

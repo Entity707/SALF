@@ -108,6 +108,15 @@ set_target_properties(hwloc PROPERTIES
 
 add_dependencies(hwloc hwloc_external)
 
+
+add_library(moodyCamel INTERFACE)
+target_include_directories(moodyCamel INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/external/moodyCamel/include")
+
+
+add_library(frozen INTERFACE)
+target_include_directories(frozen INTERFACE
+"${CMAKE_CURRENT_SOURCE_DIR}/external/frozen/include")
+
 add_executable(SALF
         src/main.cpp
         src/gameCore.cpp
@@ -129,6 +138,8 @@ add_executable(SALF
         src/vk/vkShaderCompiler.cpp
         src/vk/vkShaderCompiler.h
         src/vk/vkPipelines.h
+        src/input/inputHandler.cpp
+        src/input/inputHandler.h
 )
 
 add_executable(generateSinCache
@@ -136,8 +147,6 @@ add_executable(generateSinCache
 )
 add_executable(generateAtanCache
         tools/atanCacheGenerator.cpp
-        src/input/inputHandler.cpp
-        src/input/inputHandler.h
 )
 
 
@@ -149,8 +158,7 @@ target_compile_definitions(SALF PRIVATE
 )
 
 target_include_directories(SALF PRIVATE
-        external/tinygltf
-        external/concurrentQueue)
+        external/tinygltf)
 
 target_link_libraries(SALF PRIVATE
         Vulkan::Vulkan
@@ -170,6 +178,8 @@ target_link_libraries(SALF PRIVATE
         absl::flat_hash_map
         absl::flat_hash_set
         absl::inlined_vector
+        moodyCamel
+        frozen
         ${CMAKE_DL_LIBS}
 )
 
