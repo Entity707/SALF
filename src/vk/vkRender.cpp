@@ -124,6 +124,6 @@ namespace salf::vk::detail {
         return 0;
     }
     int drawFrame(VulkanContext &vulkanContext) {
-        recordCommandBuffer(vulkanContext, 0, 0);
+        return recordCommandBuffer(vulkanContext, 0, 0);
     }
 }

@@ -17,7 +17,7 @@
 #ifndef ABSL_BASE_INTERNAL_UNALIGNED_ACCESS_H_
 #define ABSL_BASE_INTERNAL_UNALIGNED_ACCESS_H_
 
-#include <../../../../frozen/include/string.h>
+#include <string.h>
 
 #include <cstdint>
 

@@ -58,7 +58,7 @@ FMTQUILL_MSC_WARNING(disable : 4702) // unreachable code
 #ifndef FMTQUILL_MODULE
 #  include <stdint.h>  // uint32_t
 #  include <stdlib.h>  // malloc, free
-#include <../../../../../frozen/include/string.h>
+#include <string.h>
 
 #  include <cmath>   // std::signbit
 #  include <limits>  // std::numeric_limits

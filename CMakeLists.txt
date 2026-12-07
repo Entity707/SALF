@@ -138,8 +138,8 @@ add_executable(SALF
         src/vk/vkShaderCompiler.cpp
         src/vk/vkShaderCompiler.h
         src/vk/vkPipelines.h
-        src/input/inputHandler.cpp
-        src/input/inputHandler.h
+        src/input/eventHandler.cpp
+        src/input/eventHandler.h
 )
 
 add_executable(generateSinCache
