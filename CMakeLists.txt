@@ -124,7 +124,7 @@ add_executable(SALF
         src/math/fixed.h
         src/math/fastMath.cpp
         src/math/fastMath.h
-        src/game/screens/screen.h
+        src/screens/screen.h
         src/util/log.cpp
         src/util/log.h
         src/vk/vkInit.cpp
@@ -140,6 +140,14 @@ add_executable(SALF
         src/vk/vkPipelines.h
         src/input/eventHandler.cpp
         src/input/eventHandler.h
+        src/threads/eventThread.cpp
+        src/threads/eventThread.h
+        src/threads/renderThread.cpp
+        src/threads/renderThread.h
+        src/threads/logicThread.cpp
+        src/threads/logicThread.h
+        src/threads/thread.h
+        src/threads/thread.cpp
 )
 
 add_executable(generateSinCache
