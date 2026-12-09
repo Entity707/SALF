@@ -166,7 +166,9 @@ target_compile_definitions(SALF PRIVATE
 )
 
 target_include_directories(SALF PRIVATE
-        external/tinygltf)
+        external/tinygltf
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
 target_link_libraries(SALF PRIVATE
         Vulkan::Vulkan
@@ -191,7 +193,7 @@ target_link_libraries(SALF PRIVATE
         ${CMAKE_DL_LIBS}
 )
 
-target_compile_definitions(SALF PRIVATE PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}")
+target_compile_definitions(SALF PRIVATE PROJECT_ROOT_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 if (APPLE)
     target_link_libraries(SALF PRIVATE

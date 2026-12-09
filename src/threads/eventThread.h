@@ -1,11 +1,13 @@
 #pragma once
 #include <thread>
 
+#include "thread.h"
 
-class EventThread {
+class EventThread : Thread{
 public:
-    void startThread() noexcept;
+    void startThread()override {
+        loop();
+    }
 private:
-    std::jthread thread;
-
+    void loop() override;
 };

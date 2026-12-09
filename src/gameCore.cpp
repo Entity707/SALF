@@ -1,13 +1,10 @@
 #include "gameCore.h"
 
 
-void GameCore::renderLoop() {
 
-}
-
-int GameCore::startGame() const {
+int GameCore::startGame() {
     if (vkManager->init()==-1) return -1;
-
+    eventThread.startThread();
     return 0;
 }
 

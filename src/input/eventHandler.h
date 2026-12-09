@@ -76,13 +76,19 @@ namespace salf::input {
 
 class EventHandler {
 public:
+
     void tick(); //call this per tick
 
-    void poll(); //call this on a thread with sdl wait event timeout
+    void poll(); //call this on main thread
 
+
+    static EventHandler& getInstance() {
+        return eventHandler;
+    }
+private:
     explicit EventHandler() = default;
 
-private:
+    static EventHandler eventHandler;
     bool shift = false;
     bool control = false;
     bool alt = false;
@@ -96,4 +102,5 @@ private:
     //stuff like unit selection is handled on the render thread as inputs happen
     //inside event theres data union, and the ones that have to do with certain units, put the offset and counts, and an isResource bool
     //works becuase of unit view and resource view
+
 };

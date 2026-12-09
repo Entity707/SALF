@@ -36,10 +36,13 @@ int VkManager::init() {
         return -1;
     }
 
-    salf::vk::detail::cleanup(*vulkanContext);
     return 0;
 }
 
 void VkManager::vkInitFailed(char const* message) {
     salf::util::logError(message);
+}
+
+void VkManager::cleanup() {
+    salf::vk::detail::cleanup(*vulkanContext);
 }

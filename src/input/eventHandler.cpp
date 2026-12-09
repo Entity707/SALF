@@ -57,6 +57,8 @@ namespace {
     }
 }
 
+EventHandler EventHandler::eventHandler;
+
 void EventHandler::poll() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {

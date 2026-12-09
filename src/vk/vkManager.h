@@ -117,7 +117,7 @@ namespace salf::vk::detail {
 class VkManager {
 public:
     int init();
-
+    void cleanup();
 private:
     salf::vk::detail::VulkanContext *vulkanContext;
 

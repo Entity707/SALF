@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <thread>
 
 namespace salf::thread::detail {
     int64_t getTime() noexcept;
@@ -9,10 +10,18 @@ namespace salf::thread::detail {
 
 class Thread {
 public:
-    virtual void startThread();
+    virtual ~Thread() = default;
+
+    virtual void startThread() {
+        thread = std::jthread(&Thread::loop, this);
+    }
+
     void stopThread() {
         running = false;
     };
 private:
+    virtual void loop() = 0;
+    std::jthread thread;
+protected:
     std::atomic_bool running = true;
 };
