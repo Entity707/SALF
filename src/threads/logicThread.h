@@ -1,5 +1,8 @@
 #pragma once
+#include "thread.h"
 
 
-class LogicThread {
+class LogicThread : public Thread{
+private:
+    void loop() override;
 };

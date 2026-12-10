@@ -39,6 +39,10 @@ int VkManager::init() {
     return 0;
 }
 
+void VkManager::render() {
+    salf::vk::detail::drawFrame(*vulkanContext);
+}
+
 void VkManager::vkInitFailed(char const* message) {
     salf::util::logError(message);
 }

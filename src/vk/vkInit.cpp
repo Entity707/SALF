@@ -14,8 +14,11 @@
 namespace {
     SDL_Window *createWindow() {
         SDL_SetAppMetadata("SALF", "0.5.0", "SALF");
-        SDL_InitSubSystem(SDL_INIT_VIDEO);
-        uint64_t windowFlags = 0 | 0x0000000000000020 | 0x0000000010000000;
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+            salf::util::logError(SDL_GetError());
+            return nullptr;
+        }
+        uint64_t windowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN;
         return SDL_CreateWindow("SALF", 1920, 1080, windowFlags);
     }
 
@@ -286,6 +289,7 @@ namespace salf::vk::detail {
         Uint32 count;
         char const *const*instanceExtensions = SDL_Vulkan_GetInstanceExtensions(&count);
         auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers().
+                //RELEASE: remove on release
                 enable_extensions(count, instanceExtensions).require_api_version(1, 3, 0).build();
         if (!instanceReturn) {
             util::logError(instanceReturn.error().message().c_str());
@@ -295,9 +299,15 @@ namespace salf::vk::detail {
 
         vulkanContext.surface = createSurface(vulkanContext.instance.instance, vulkanContext.window);
 
+        VkPhysicalDeviceVulkan13Features physicalDeviceFeatures{};
+        physicalDeviceFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+        physicalDeviceFeatures.synchronization2 = VK_TRUE;
+        physicalDeviceFeatures.dynamicRendering = VK_TRUE;
+
         vkb::PhysicalDeviceSelector physicalDeviceSelector(vulkanContext.instance);
 
-        auto physicalDeviceReturn = physicalDeviceSelector.set_surface(vulkanContext.surface).select();
+        auto physicalDeviceReturn = physicalDeviceSelector.set_required_features_13(physicalDeviceFeatures).set_surface(
+            vulkanContext.surface).select();
         if (!physicalDeviceReturn) {
             util::logError(physicalDeviceReturn.error().message().c_str());
             return -1;
@@ -345,7 +355,7 @@ namespace salf::vk::detail {
     }
 
     int createPipelines(VulkanContext &vulkanContext) {
-        return 0;
+        return 0;//TODO: actually make the pipelines
     }
 
 

@@ -1,5 +1,8 @@
 #pragma once
+#include "thread.h"
 
 
-class RenderThread {
+class RenderThread : public Thread {
+private:
+    void loop() override;
 };

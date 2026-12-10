@@ -118,6 +118,7 @@ class VkManager {
 public:
     int init();
     void cleanup();
+    void render();
 private:
     salf::vk::detail::VulkanContext *vulkanContext;
 

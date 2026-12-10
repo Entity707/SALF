@@ -89,6 +89,7 @@ private:
     explicit EventHandler() = default;
 
     static EventHandler eventHandler;
+    std::vector<salf::input::Event> events;
     bool shift = false;
     bool control = false;
     bool alt = false;

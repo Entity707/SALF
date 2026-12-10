@@ -74,4 +74,12 @@ void EventHandler::poll() {
     }
 }
 
+void EventHandler::tick() {
+    events.reserve(eventQueue.size_approx());
+
+    while (salf::input::Event* event  = eventQueue.peek()) {
+        events.emplace_back(*event);
+        eventQueue.pop();
+    }
+}
 

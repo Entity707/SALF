@@ -3,7 +3,7 @@
 
 #include "thread.h"
 
-class EventThread : Thread{
+class EventThread : public Thread{
 public:
     void startThread()override {
         loop();

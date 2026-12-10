@@ -87,7 +87,6 @@ namespace salf::vk::detail {
         scissor.extent.height = std::min(scissor.extent.height, extent.height - scissor.offset.y);
         vkCmdSetViewport(cmd, 0, 1, &viewport);
         vkCmdSetScissor(cmd, 0, 1, &scissor);
-
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                           vulkanContext.graphicsPipelines[static_cast<int>(GraphicsPipeline::TOP2D)]);
 
