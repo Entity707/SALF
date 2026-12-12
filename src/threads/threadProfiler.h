@@ -1,0 +1,172 @@
+#pragma once
+#include <taskflow/taskflow.hpp>
+#include <cstdint>
+
+#include "thread.h"
+#include "moodyCamel/concurrentqueue.h"
+
+namespace salf::thread {
+    struct FrameData {
+        int64_t frameStart;
+        int64_t frameEnd;
+    };
+
+    struct TickData {
+        int64_t tickStart;
+        int64_t tickEnd;
+    };
+
+    struct Metric {
+        double metric;
+        double metric1;
+        double metric01;
+        double metric95;
+        double metric99;
+        double metricTime;
+        double metricTime1;
+        double metricTime01;
+        double metricTime95;
+        double metricTime99;
+        double percentBudget;
+        double percentBudget1;
+        double percentBudget01;
+        double percentBudget95;
+        double percentBudget99;
+    };
+
+    struct SubMetric {
+        double metric;
+        double metric1;
+        double metric01;
+        double metric95;
+        double metric99;
+        double percentTotal;
+    };
+
+    struct Metrics {
+        Metric frame;
+        Metric tick;
+    };
+
+    namespace detail {
+        struct Tail {
+            double low1Percent;
+            double low01Percent;
+            double percentile95;
+            double percentile99;
+        };
+
+        constexpr Tail EMPTY_TAIL{};
+
+        constexpr int64_t ONE_SECOND_NS = 1000000000L;
+
+        constexpr int64_t CALCULATION_INTERVAL_NS = 200000000L; //200ms
+
+        constexpr int64_t LOG_INTERVAL_NS = 2000000000L; //2s
+
+        constexpr int64_t TAIL_INTERVAL_NS = 500000000L; //500ms
+
+        // history
+        // if is older than 20 secs, remove
+        // if more than 20k entries:
+        // remove the oldest entry until either there is 20k entries or
+        // the oldest entry is younger than 10 seconds
+        constexpr int64_t HARD_AGE_CAP_NS = 20000000000L;
+        constexpr int64_t SOFT_AGE_CAP_NS = 10000000000L;
+        constexpr int MAX_ENTRIES = 20000;
+
+        constexpr Metric EMPTY_METRIC{};
+        constexpr SubMetric EMPTY_SUBMETRIC{};
+        constexpr double targetTps = 13.3333;
+
+        constexpr int TICK = 0;
+        constexpr int CHANNEL_COUNT = 1;
+
+        class Series {
+        public :
+            std::vector<int64_t> ends;
+            std::vector<std::vector<int64_t> > values;
+
+            void evict(int64_t referenceTime) {
+                auto entryCount = ends.size();
+                int evictCount = 0;
+                while (evictCount < entryCount) {
+                    long age = referenceTime - ends[evictCount];
+                    if (age > HARD_AGE_CAP_NS || (entryCount - evictCount > MAX_ENTRIES && age > SOFT_AGE_CAP_NS)) {
+                        evictCount++;
+                    } else {
+                        break;
+                    }
+                }
+                if (evictCount > 0) {
+                    ends.erase(ends.begin(), ends.begin() + evictCount);
+                    for (auto & channelValues: values) {
+                        channelValues.erase(channelValues.begin(), channelValues.begin() + evictCount);
+                    }
+                }
+            }
+
+            int recentStart(int64_t referenceTime) {
+                int index = ends.size();
+                while (index > 0 && referenceTime - ends[index - 1] <= ONE_SECOND_NS) {
+                    index--;
+                }
+                return index;
+            }
+        };
+    }
+}
+
+class ThreadProfiler {
+public:
+
+    ThreadProfiler() {
+        lastLog = salf::thread::detail::getTime();
+    lastSchedule.store(lastLog, std::memory_order_relaxed);
+    tickTails.fill(salf::thread::detail::EMPTY_TAIL);
+    frames.values.resize(1);
+    ticks.values.resize(salf::thread::detail::CHANNEL_COUNT);
+    }
+
+    void shutdown();
+
+    static ThreadProfiler &getInstance();
+
+    void setTargetFps(double fps);
+
+    salf::thread::Metrics getMetrics();
+
+    void submitFrameData(const salf::thread::FrameData &frameData);
+
+    void submitTickData(const salf::thread::TickData &tickData);
+
+private:
+
+    moodycamel::ConcurrentQueue<salf::thread::FrameData> frameQueue; //TODO: figure out if i can use a spsc
+    moodycamel::ConcurrentQueue<salf::thread::TickData> tickQueue;
+    double targetFps = 0;
+    int64_t lastLog = 0;
+    std::atomic_int64_t lastSchedule{0};
+    salf::thread::Metrics metrics = {};
+    salf::thread::detail::Series frames = {};
+    salf::thread::detail::Series ticks = {};
+    int64_t prevFrameStart = 0;
+    bool hasPrevFrame = false;
+    int64_t latestTime = -1;
+    salf::thread::detail::Tail frameTail = salf::thread::detail::EMPTY_TAIL;
+    std::array<salf::thread::detail::Tail, salf::thread::detail::CHANNEL_COUNT> tickTails = {};
+    int64_t lastTailRefresh = 0;
+    bool hasTails = false;
+    std::vector<int64_t> sortBuffer{};
+    std::atomic_bool running{true};
+    void scheduleCalculationIfDue();
+    void calculateMetrics();
+    void logMetricsIfDue();
+    void calculate();
+    void drainQueues();
+    salf::thread::Metric metric(salf::thread::detail::Series series, int channel, int from, double targetRate, salf::thread::detail::Tail tail);
+    salf::thread::SubMetric subMetric(int channel, int from, salf::thread::detail::Tail tail);
+    salf::thread::detail::Tail computeTail(std::vector<int64_t> &values);
+    tf::Executor executor{1};
+
+};

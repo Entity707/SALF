@@ -15,11 +15,11 @@
 
 namespace {
     std::string readFile(const std::string_view &relativePath) {
-        std::filesystem::path path = std::filesystem::path(PROJECT_ROOT_DIR) / relativePath;
+        std::filesystem::path path = std::filesystem::path(PROJECT_ROOT_DIR) / "resources/shaders/" += relativePath;
         std::ifstream file(path, std::ios::in);
 
         if (!file.is_open()) {
-            salf::util::logError(("failed to open shader file" + path.string()).c_str());
+            salf::util::logError(("failed to open shader file: " + path.string()).c_str());
         }
         std::stringstream buffer;
         buffer << file.rdbuf();

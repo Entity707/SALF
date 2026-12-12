@@ -148,6 +148,8 @@ add_executable(SALF
         src/threads/logicThread.h
         src/threads/thread.h
         src/threads/thread.cpp
+        src/threads/threadProfiler.cpp
+        src/threads/threadProfiler.h
 )
 
 add_executable(generateSinCache
@@ -177,7 +179,7 @@ target_link_libraries(SALF PRIVATE
         vk-bootstrap::vk-bootstrap
         GPUOpen::VulkanMemoryAllocator
         glm::glm
-        Taskflow
+        Taskflow::Taskflow
         hwy
         lfreist-hwinfo::hwinfo
         hwloc

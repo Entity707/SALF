@@ -18,8 +18,8 @@ namespace salf::vk {
     constexpr std::array<std::array<std::string_view, 2>, static_cast<size_t>(GraphicsPipeline::COUNT)>
     graphicsShaderFiles = {
         {
-            {"2d.vert", "2d.frag"},
-            {"2d.vert", "2d.frag"}
+            {"ui.vert", "ui.frag"},
+            {"ui.vert", "ui.frag"}
         }
     };
 

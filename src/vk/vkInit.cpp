@@ -355,6 +355,7 @@ namespace salf::vk::detail {
     }
 
     int createPipelines(VulkanContext &vulkanContext) {
+        return createGraphicsPipeline2D(vulkanContext, GraphicsPipeline::TOP2D, true);
         return 0;//TODO: actually make the pipelines
     }
 
