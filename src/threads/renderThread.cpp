@@ -16,7 +16,7 @@ void RenderThread::loop() {
             int64_t startTime = currentTime;
             if (interval != 0) {
                 targetTime += interval;
-                if (currentTime > targetTime + interval * 2) {
+                if (currentTime > targetTime) {
                     targetTime = currentTime + interval;
                 }
             }

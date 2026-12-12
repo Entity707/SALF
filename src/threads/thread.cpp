@@ -39,15 +39,33 @@
 #endif
 
 namespace {
-    std::atomic_bool hasWindowsAndLowRes = false;
+    bool supportsHighResTimer() noexcept {
+#if defined(_WIN32)
+        static const bool supported = []() noexcept {
+            HANDLE h = CreateWaitableTimerExW(
+                nullptr,
+                nullptr,
+                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                TIMER_ALL_ACCESS
+            );
+            if (h) {
+                CloseHandle(h);
+                return true;
+            }
+            return false;
+        }();
+        return supported;
+#else
+        return true;
+#endif
+    }
 
     void highResShortSleep(int64_t nanoseconds) noexcept {
+        if (nanoseconds <= 0) return;
 #if defined(_WIN32)
         struct ThreadTimer {
             HANDLE handle = nullptr;
-
             ThreadTimer() noexcept {
-                // available on Windows 10 1803+ and Windows 11
                 handle = CreateWaitableTimerExW(
                     nullptr,
                     nullptr,
@@ -55,28 +73,21 @@ namespace {
                     TIMER_ALL_ACCESS
                 );
             }
-
             ~ThreadTimer() noexcept {
-                if (handle) {
-                    CloseHandle(handle);
-                }
+                if (handle) CloseHandle(handle);
             }
         };
 
         thread_local ThreadTimer timer;
         if (timer.handle) {
             LARGE_INTEGER dueTime{};
-            dueTime.QuadPart = -((nanoseconds > 0 ? nanoseconds : 100) / 100);
-            if (dueTime.QuadPart == 0) {
-                dueTime.QuadPart = -1;
-            }
+            dueTime.QuadPart = -(nanoseconds / 100);
+            if (dueTime.QuadPart == 0) dueTime.QuadPart = -1;
 
             if (SetWaitableTimerEx(timer.handle, &dueTime, 0, nullptr, nullptr, nullptr, 0)) {
                 WaitForSingleObject(timer.handle, INFINITE);
-                return;
             }
         }
-        hasWindowsAndLowRes = true;
 #elif defined(__linux__)
         timespec req{};
         req.tv_sec = nanoseconds / 1000000000;
@@ -99,15 +110,17 @@ namespace salf::thread::detail {
     }
 
     void spinWait(int64_t end) noexcept {
-        constexpr int64_t maxWait = 2000000; //2ms
+        constexpr int64_t maxHold = 10000000;
+        constexpr int64_t spinMargin = 2000000;
+
         int64_t start = getTime();
         if (start >= end) return;
 
-        int64_t clampedEnd = std::min(end, start + maxWait);
-        int64_t difference = clampedEnd - start;
+        int64_t clampedEnd = std::min(end, start + maxHold);
+        int64_t remaining = clampedEnd - start;
 
-        if (!hasWindowsAndLowRes && difference > 500000) {
-            highResShortSleep(difference - 500000);
+        if (supportsHighResTimer() && remaining > spinMargin) {
+            highResShortSleep(remaining - spinMargin);
         }
 
         while (getTime() < clampedEnd) {
