@@ -3,6 +3,7 @@
 #include "input/eventHandler.h"
 
 void EventThread::loop() {
+    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
     int64_t interval = 10000000;
     int64_t targetTime = salf::thread::detail::getTime() + interval;
     auto& eventHandler = EventHandler::getInstance();
@@ -11,7 +12,7 @@ void EventThread::loop() {
         if (currentTime >= targetTime) {
             eventHandler.poll();
             targetTime += interval;
-            if (currentTime > targetTime + interval*2) {
+            if (currentTime > targetTime) {
                 targetTime = currentTime + interval;
             }
         }

@@ -116,12 +116,14 @@ namespace salf::thread::detail {
         int64_t start = getTime();
         if (start >= end) return;
 
-        int64_t clampedEnd = std::min(end, start + maxHold);
-        int64_t remaining = clampedEnd - start;
-
-        if (supportsHighResTimer() && remaining > spinMargin) {
-            highResShortSleep(remaining - spinMargin);
+        int64_t sleepTarget = end-spinMargin;
+        if (supportsHighResTimer() && start < sleepTarget) {
+            int64_t sleepDuration = std::min(sleepTarget-start, maxHold);
+            highResShortSleep(sleepDuration);
+            return;
         }
+
+        int64_t clampedEnd = std::min(end, start + maxHold);
 
         while (getTime() < clampedEnd) {
             CPU_PAUSE();

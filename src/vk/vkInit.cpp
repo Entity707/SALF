@@ -289,7 +289,7 @@ namespace salf::vk::detail {
         Uint32 count;
         char const *const*instanceExtensions = SDL_Vulkan_GetInstanceExtensions(&count);
         auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers().
-                //RELEASE: remove on release
+                //RELEASE: remove validation layers on release
                 enable_extensions(count, instanceExtensions).require_api_version(1, 3, 0).build();
         if (!instanceReturn) {
             util::logError(instanceReturn.error().message().c_str());
@@ -363,7 +363,7 @@ namespace salf::vk::detail {
     int createFrameData(VulkanContext &vulkanContext) {
         VkCommandPoolCreateInfo pool_info = {};
         pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-        pool_info.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+        pool_info.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT | VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         pool_info.queueFamilyIndex = vulkanContext.device.get_queue_index(vkb::QueueType::graphics).value();
 
         VkSemaphoreCreateInfo semaphore_info = {};

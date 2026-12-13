@@ -2,26 +2,64 @@
 #include <cstdint>
 #include <thread>
 
+#include "threadAffinity.h"
+
 namespace salf::thread::detail {
     int64_t getTime() noexcept;
 
     void spinWait(int64_t end) noexcept;
 }
 
+namespace salf::thread {
+    enum class CorePreference {
+        None,
+        PCore,
+        ECore
+    };
+}
+
 class Thread {
 public:
-    virtual ~Thread() = default;
-
-    virtual void startThread() {
-        thread = std::jthread(&Thread::loop, this);
+    explicit Thread(salf::thread::CorePreference preference = salf::thread::CorePreference::None) noexcept : corePreference(preference) {}
+    virtual ~Thread() {
+        stopThread();
     }
 
-    void stopThread() {
-        running = false;
+    virtual void startThread() {
+        if (corePreference == salf::thread::CorePreference::PCore) {
+            salf::thread::reservePCore();
+        } else if (corePreference == salf::thread::CorePreference::ECore) {
+            salf::thread::reserveECore();
+        }
+        running.store(true, std::memory_order_relaxed);
+        thread = std::jthread(&Thread::threadEntry, this);
+
+    }
+
+    void stopThread() noexcept{
+        running.store(false, std::memory_order_relaxed);
     };
+
+    void joinThread() {
+        if (thread.joinable()) {
+            thread.join();
+        }
+    }
+
 private:
     virtual void loop() = 0;
     std::jthread thread;
+    salf::thread::CorePreference corePreference;
+    void threadEntry() {
+        if (corePreference == salf::thread::CorePreference::PCore) {
+            salf::thread::waitAndApplyPCores();
+        } else if (corePreference == salf::thread::CorePreference::ECore) {
+            salf::thread::waitAndApplyECores();
+        }
+        loop();
+    }
+
 protected:
+
     std::atomic_bool running = true;
 };

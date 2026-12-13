@@ -150,6 +150,8 @@ add_executable(SALF
         src/threads/thread.cpp
         src/threads/threadProfiler.cpp
         src/threads/threadProfiler.h
+        src/threads/threadAffinity.cpp
+        src/threads/threadAffinity.h
 )
 
 add_executable(generateSinCache

@@ -50,7 +50,9 @@ void ThreadProfiler::scheduleCalculationIfDue() {
     int64_t last = lastSchedule;
     if (now - last < salf::thread::detail::CALCULATION_INTERVAL_NS) return;
     if (!lastSchedule.compare_exchange_strong(last, now)) return;
-        executor.async([this](){calculateMetrics();});
+    executor.async([this]() {
+        calculateMetrics();
+    });
 }
 
 void ThreadProfiler::calculateMetrics() {
@@ -59,7 +61,7 @@ void ThreadProfiler::calculateMetrics() {
 }
 
 void ThreadProfiler::logMetricsIfDue() {
-    if (salf::thread::detail::getTime() -lastLog > salf::thread::detail::LOG_INTERVAL_NS) {
+    if (salf::thread::detail::getTime() - lastLog > salf::thread::detail::LOG_INTERVAL_NS) {
         lastLog = salf::thread::detail::getTime();
         salf::thread::Metrics snapshot = metrics;
         logMetric("Frame", "FPS", snapshot.frame);
@@ -75,13 +77,14 @@ void ThreadProfiler::logMetricsIfDue() {
 void ThreadProfiler::calculate() {
     drainQueues();
     if (latestTime == -1) return;
-    long referenceTime = latestTime;
+    int64_t referenceTime = latestTime;
 
     frames.evict(referenceTime);
     ticks.evict(referenceTime);
 
     if (!hasTails || referenceTime - lastTailRefresh >= salf::thread::detail::TAIL_INTERVAL_NS) {
         frameTail = computeTail(frames.values[0]);
+        frameWorkTail = computeTail(frames.values[1]);
         for (int channel = 0; channel < salf::thread::detail::CHANNEL_COUNT; channel++) {
             tickTails[channel] = computeTail(ticks.values[channel]);
         }
@@ -92,8 +95,17 @@ void ThreadProfiler::calculate() {
     int frameFrom = frames.recentStart(referenceTime);
     int tickFrom = ticks.recentStart(referenceTime);
 
-    salf::thread::Metric frameMetric = metric(frames, 0, frameFrom, targetFps, frameTail);
-    salf::thread::Metric tickMetric = metric(ticks, salf::thread::detail::TICK, tickFrom, salf::thread::detail::targetTps, tickTails[salf::thread::detail::TICK]);
+    salf::thread::Metric pacingMetric = metric(frames, 0, frameFrom, targetFps, frameTail);
+    salf::thread::Metric workMetric = metric(frames, 1, frameFrom, targetFps, frameWorkTail);
+    salf::thread::Metric frameMetric = workMetric;
+    frameMetric.metric = pacingMetric.metric;
+    frameMetric.metric1 = pacingMetric.metric1;
+    frameMetric.metric01 = pacingMetric.metric01;
+    frameMetric.metric95 = pacingMetric.metric95;
+    frameMetric.metric99 = pacingMetric.metric99;
+
+    salf::thread::Metric tickMetric = metric(ticks, salf::thread::detail::TICK, tickFrom,
+                                             salf::thread::detail::targetTps, tickTails[salf::thread::detail::TICK]);
 
     metrics = {
         frameMetric,
@@ -109,8 +121,9 @@ void ThreadProfiler::drainQueues() {
     salf::thread::FrameData frameData;
     while (frameQueue.try_dequeue(frameData)) {
         if (hasPrevFrame) {
-            frames.ends.push_back(frameData.frameStart);
-            frames.values[0].push_back(frameData.frameStart - prevFrameStart);
+            frames.ends.push_back(frameData.frameEnd);
+            frames.values[0].push_back(frameData.frameStart-prevFrameStart);
+            frames.values[1].push_back(frameData.frameEnd-frameData.frameStart);
         }
         prevFrameStart = frameData.frameStart;
         hasPrevFrame = true;
@@ -129,7 +142,8 @@ void ThreadProfiler::drainQueues() {
     }
 }
 
-salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series, int channel, int from, double targetRate, salf::thread::detail::Tail tail) {
+salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series, int channel, int from,
+                                            double targetRate, salf::thread::detail::Tail tail) {
     int entryCount = series.ends.size();
     if (entryCount == 0) return salf::thread::detail::EMPTY_METRIC;
 
@@ -142,7 +156,7 @@ salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series,
     }
     if (recentCount > 0) average /= recentCount;
 
-    long span = recentCount > 1 ? series.ends[entryCount - 1] - series.ends[from] : 0;
+    int64_t span = recentCount > 1 ? series.ends[entryCount - 1] - series.ends[from] : 0;
     double rate = span > 0 ? ((recentCount - 1) * 1000000000.0) / span : toPerSecond(average, targetRate);
     double metric = targetRate > 0 ? std::min<double>(targetRate, rate) : rate;
 
@@ -180,10 +194,10 @@ salf::thread::SubMetric ThreadProfiler::subMetric(int channel, int from, salf::t
     double sum = 0;
     double sumFraction = 0;
     for (int index = from; index < entryCount; index++) {
-        long subsystem = subsystemTimes[index];
+        int64_t subsystem = subsystemTimes[index];
         sum += subsystem;
-        long tick = tickTimes[index];
-        if (tick > 0) sumFraction += (double) subsystem / tick;
+        int64_t tick = tickTimes[index];
+        if (tick > 0) sumFraction += (double)subsystem / tick;
     }
 
     double averageMs = recentCount > 0 ? sum / recentCount / 1000000.0 : 0;
@@ -199,7 +213,7 @@ salf::thread::SubMetric ThreadProfiler::subMetric(int channel, int from, salf::t
     };
 }
 
-salf::thread::detail::Tail ThreadProfiler::computeTail(std::vector<int64_t> &values) {
+salf::thread::detail::Tail ThreadProfiler::computeTail(std::vector<int64_t>& values) {
     size_t count = values.size();
     if (count == 0) return salf::thread::detail::EMPTY_TAIL;
     sortBuffer = values;
@@ -228,19 +242,18 @@ salf::thread::Metrics ThreadProfiler::getMetrics() {
     return metrics;
 }
 
-void ThreadProfiler::submitFrameData(const salf::thread::FrameData &frameData) {
+void ThreadProfiler::submitFrameData(const salf::thread::FrameData& frameData) {
     frameQueue.enqueue(frameData);
     scheduleCalculationIfDue();
 }
 
-void ThreadProfiler::submitTickData(const salf::thread::TickData &tickData) {
+void ThreadProfiler::submitTickData(const salf::thread::TickData& tickData) {
     tickQueue.enqueue(tickData);
     scheduleCalculationIfDue();
 }
 
 
-ThreadProfiler &ThreadProfiler::getInstance() {
+ThreadProfiler& ThreadProfiler::getInstance() {
     static ThreadProfiler threadProfiler;
     return threadProfiler;
 }
-

@@ -58,21 +58,21 @@ namespace salf::thread {
 
         constexpr Tail EMPTY_TAIL{};
 
-        constexpr int64_t ONE_SECOND_NS = 1000000000L;
+        constexpr int64_t ONE_SECOND_NS = 1000000000LL;
 
-        constexpr int64_t CALCULATION_INTERVAL_NS = 200000000L; //200ms
+        constexpr int64_t CALCULATION_INTERVAL_NS = 200000000LL; //200ms
 
-        constexpr int64_t LOG_INTERVAL_NS = 2000000000L; //2s
+        constexpr int64_t LOG_INTERVAL_NS = 2000000000LL; //2s
 
-        constexpr int64_t TAIL_INTERVAL_NS = 500000000L; //500ms
+        constexpr int64_t TAIL_INTERVAL_NS = 500000000LL; //500ms
 
         // history
         // if is older than 20 secs, remove
         // if more than 20k entries:
         // remove the oldest entry until either there is 20k entries or
         // the oldest entry is younger than 10 seconds
-        constexpr int64_t HARD_AGE_CAP_NS = 20000000000L;
-        constexpr int64_t SOFT_AGE_CAP_NS = 10000000000L;
+        constexpr int64_t HARD_AGE_CAP_NS = 20000000000LL;
+        constexpr int64_t SOFT_AGE_CAP_NS = 10000000000LL;
         constexpr int MAX_ENTRIES = 20000;
 
         constexpr Metric EMPTY_METRIC{};
@@ -85,22 +85,23 @@ namespace salf::thread {
         class Series {
         public :
             std::vector<int64_t> ends;
-            std::vector<std::vector<int64_t> > values;
+            std::vector<std::vector<int64_t>> values;
 
             void evict(int64_t referenceTime) {
                 auto entryCount = ends.size();
                 int evictCount = 0;
                 while (evictCount < entryCount) {
-                    long age = referenceTime - ends[evictCount];
+                    int64_t age = referenceTime - ends[evictCount];
                     if (age > HARD_AGE_CAP_NS || (entryCount - evictCount > MAX_ENTRIES && age > SOFT_AGE_CAP_NS)) {
                         evictCount++;
-                    } else {
+                    }
+                    else {
                         break;
                     }
                 }
                 if (evictCount > 0) {
                     ends.erase(ends.begin(), ends.begin() + evictCount);
-                    for (auto & channelValues: values) {
+                    for (auto& channelValues : values) {
                         channelValues.erase(channelValues.begin(), channelValues.begin() + evictCount);
                     }
                 }
@@ -119,29 +120,27 @@ namespace salf::thread {
 
 class ThreadProfiler {
 public:
-
     ThreadProfiler() {
         lastLog = salf::thread::detail::getTime();
-    lastSchedule.store(lastLog, std::memory_order_relaxed);
-    tickTails.fill(salf::thread::detail::EMPTY_TAIL);
-    frames.values.resize(1);
-    ticks.values.resize(salf::thread::detail::CHANNEL_COUNT);
+        lastSchedule.store(lastLog, std::memory_order_relaxed);
+        tickTails.fill(salf::thread::detail::EMPTY_TAIL);
+        frames.values.resize(2);
+        ticks.values.resize(salf::thread::detail::CHANNEL_COUNT);
     }
 
     void shutdown();
 
-    static ThreadProfiler &getInstance();
+    static ThreadProfiler& getInstance();
 
     void setTargetFps(double fps);
 
     salf::thread::Metrics getMetrics();
 
-    void submitFrameData(const salf::thread::FrameData &frameData);
+    void submitFrameData(const salf::thread::FrameData& frameData);
 
-    void submitTickData(const salf::thread::TickData &tickData);
+    void submitTickData(const salf::thread::TickData& tickData);
 
 private:
-
     moodycamel::ConcurrentQueue<salf::thread::FrameData> frameQueue; //TODO: figure out if i can use a spsc
     moodycamel::ConcurrentQueue<salf::thread::TickData> tickQueue;
     double targetFps = 0;
@@ -154,6 +153,7 @@ private:
     bool hasPrevFrame = false;
     int64_t latestTime = -1;
     salf::thread::detail::Tail frameTail = salf::thread::detail::EMPTY_TAIL;
+    salf::thread::detail::Tail frameWorkTail = salf::thread::detail::EMPTY_TAIL;
     std::array<salf::thread::detail::Tail, salf::thread::detail::CHANNEL_COUNT> tickTails = {};
     int64_t lastTailRefresh = 0;
     bool hasTails = false;
@@ -164,9 +164,9 @@ private:
     void logMetricsIfDue();
     void calculate();
     void drainQueues();
-    salf::thread::Metric metric(salf::thread::detail::Series series, int channel, int from, double targetRate, salf::thread::detail::Tail tail);
+    salf::thread::Metric metric(salf::thread::detail::Series series, int channel, int from, double targetRate,
+                                salf::thread::detail::Tail tail);
     salf::thread::SubMetric subMetric(int channel, int from, salf::thread::detail::Tail tail);
-    salf::thread::detail::Tail computeTail(std::vector<int64_t> &values);
+    salf::thread::detail::Tail computeTail(std::vector<int64_t>& values);
     tf::Executor executor{1};
-
 };
