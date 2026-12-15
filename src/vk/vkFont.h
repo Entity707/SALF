@@ -10,6 +10,7 @@ namespace salf::vk {
         float offset[2];
         float advance;
     };
+
     struct FontAtlas {
         int width = 1024;
         int height = 1024;
@@ -19,5 +20,6 @@ namespace salf::vk {
         std::vector<uint8_t> rgba;
         Glyph glyphs[128] = {};
     };
-    bool buildFontAtlas(FontAtlas &out, const std::string &ttfPath);
+
+    bool buildFontAtlas(FontAtlas& out, const std::string& ttfPath);
 }

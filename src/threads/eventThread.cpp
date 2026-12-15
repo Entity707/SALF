@@ -20,4 +20,3 @@ void EventThread::loop() {
         salf::thread::detail::spinWait(targetTime);
     }
 }
-

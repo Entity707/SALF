@@ -14,7 +14,7 @@
 
 
 namespace {
-    std::string readFile(const std::string_view &relativePath) {
+    std::string readFile(const std::string_view& relativePath) {
         std::filesystem::path path = std::filesystem::path(PROJECT_ROOT_DIR) / "resources/shaders/" += relativePath;
         std::ifstream file(path, std::ios::in);
 
@@ -26,8 +26,8 @@ namespace {
         return buffer.str();
     }
 
-    std::vector<uint32_t> compileGLSLToSPIRV(const std::string &source, shaderc_shader_kind kind,
-                                             const std::string &sourceName) {
+    std::vector<uint32_t> compileGLSLToSPIRV(const std::string& source, shaderc_shader_kind kind,
+                                             const std::string& sourceName) {
         shaderc::Compiler compiler;
         shaderc::CompileOptions options;
 
@@ -42,7 +42,7 @@ namespace {
 }
 
 namespace salf::vk::detail {
-    VkShaderModule createShaderModule(VulkanContext &vulkanContext, const std::string_view relativePath,
+    VkShaderModule createShaderModule(VulkanContext& vulkanContext, const std::string_view relativePath,
                                       shaderc_shader_kind shaderKind) {
         std::string source = readFile(relativePath);
         std::string filename = std::filesystem::path(relativePath).filename().string();

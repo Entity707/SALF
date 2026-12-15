@@ -122,8 +122,8 @@ void ThreadProfiler::drainQueues() {
     while (frameQueue.try_dequeue(frameData)) {
         if (hasPrevFrame) {
             frames.ends.push_back(frameData.frameEnd);
-            frames.values[0].push_back(frameData.frameStart-prevFrameStart);
-            frames.values[1].push_back(frameData.frameEnd-frameData.frameStart);
+            frames.values[0].push_back(frameData.frameStart - prevFrameStart);
+            frames.values[1].push_back(frameData.frameEnd - frameData.frameStart);
         }
         prevFrameStart = frameData.frameStart;
         hasPrevFrame = true;

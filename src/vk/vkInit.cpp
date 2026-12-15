@@ -18,9 +18,9 @@
 #include "vkShaderCompiler.h"
 
 #ifdef NDEBUG
-    constexpr bool enableValidation = false;
+constexpr bool enableValidation = false;
 #else
-    constexpr bool enableValidation = true;
+constexpr bool enableValidation = true;
 #endif
 
 namespace {
@@ -387,11 +387,9 @@ namespace salf::vk::detail {
                                                     VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR
                                                 }).set_old_swapchain(vulkanContext.swapchain.swapchain).
                                                 set_desired_min_image_count(4).
-        set_desired_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR).
-        add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR).
-
-
+                                                set_desired_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR).
                                                 add_fallback_present_mode(VK_PRESENT_MODE_FIFO_LATEST_READY_KHR).
+                                                add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR).
                                                 add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR).build();
         if (!swapchainReturn) {
             util::logError(
@@ -401,31 +399,31 @@ namespace salf::vk::detail {
         vkb::destroy_swapchain(vulkanContext.swapchain.swapchain);
         vulkanContext.swapchain.swapchain = swapchainReturn.value();
 
-        util::logInfo(util::LogType::HARDWARE, "present mode: {}",
-                      string_VkPresentModeKHR(swapchainReturn.value().present_mode));
+        util::logInfo(util::LogType::HARDWARE, "present mode: {} swapchain image count: {}",
+                      string_VkPresentModeKHR(swapchainReturn.value().present_mode),
+                      swapchainReturn.value().image_count);
         return 0;
     }
 
     int getQueues(VulkanContext& vulkanContext) {
-        auto gq = vulkanContext.device.get_queue(vkb::QueueType::graphics);
-        if (!gq.has_value()) {
-            std::cout << "failed to get graphics queue: " << gq.error().message() << "\n";
+        auto graphicsQueue = vulkanContext.device.get_queue(vkb::QueueType::graphics);
+        if (!graphicsQueue.has_value()) {
+            util::logError("failed to get graphics queue: {}", graphicsQueue.error().message());
             return -1;
         }
-        vulkanContext.graphicsQueue = gq.value();
+        vulkanContext.graphicsQueue = graphicsQueue.value();
 
-        auto pq = vulkanContext.device.get_queue(vkb::QueueType::present);
-        if (!pq.has_value()) {
-            std::cout << "failed to get present queue: " << pq.error().message() << "\n";
+        auto presentQueue = vulkanContext.device.get_queue(vkb::QueueType::present);
+        if (!presentQueue.has_value()) {
+            util::logError("failed to get present queue: ", presentQueue.error().message());
             return -1;
         }
-        vulkanContext.presentQueue = pq.value();
+        vulkanContext.presentQueue = presentQueue.value();
         return 0;
     }
 
     int createPipelines(VulkanContext& vulkanContext) {
         return createGraphicsPipeline2D(vulkanContext, GraphicsPipeline::TOP2D, true);
-        return 0; //TODO: actually make the pipelines
     }
 
 

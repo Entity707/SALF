@@ -3,11 +3,12 @@
 
 #include "thread.h"
 
-class EventThread : public Thread{
+class EventThread : public Thread {
 public:
-    void startThread()override {
+    void startThread() override {
         loop();
     }
+
 private:
     void loop() override;
 };

@@ -42,19 +42,19 @@ namespace salf::input {
         uint16_t tags;
 
         //make sure these 2 match
-        template<typename Hash>
-        friend Hash AbslHashValue(Hash hash, const Input &input) {
+        template <typename Hash>
+        friend Hash AbslHashValue(Hash hash, const Input& input) {
             return Hash::combine(std::move(hash), input.shift, input.control, input.alt, input.super, input.button,
                                  input.tags);
         }
 
-        bool operator==(const Input &other) const {
+        bool operator==(const Input& other) const {
             return shift == other.shift &&
-                   control == other.control &&
-                   alt == other.alt &&
-                   super == other.super &&
-                   button == other.button &&
-                   tags == other.tags;
+                control == other.control &&
+                alt == other.alt &&
+                super == other.super &&
+                button == other.button &&
+                tags == other.tags;
         }
     };
 
@@ -70,13 +70,11 @@ namespace salf::input {
     };
 
 
-    namespace detail {
-    }
+    namespace detail {}
 }
 
 class EventHandler {
 public:
-
     void tick(); //call this per tick
 
     void poll(); //call this on main thread
@@ -85,6 +83,7 @@ public:
     static EventHandler& getInstance() {
         return eventHandler;
     }
+
 private:
     explicit EventHandler() = default;
 
@@ -103,5 +102,4 @@ private:
     //stuff like unit selection is handled on the render thread as inputs happen
     //inside event theres data union, and the ones that have to do with certain units, put the offset and counts, and an isResource bool
     //works becuase of unit view and resource view
-
 };

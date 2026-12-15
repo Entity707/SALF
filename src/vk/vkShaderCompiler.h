@@ -5,6 +5,6 @@
 #include "vkManager.h"
 
 namespace salf::vk::detail {
-    VkShaderModule createShaderModule(VulkanContext &vulkanContext, std::string_view relativePath,
+    VkShaderModule createShaderModule(VulkanContext& vulkanContext, std::string_view relativePath,
                                       shaderc_shader_kind shaderKind);
 }

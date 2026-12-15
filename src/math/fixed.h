@@ -5,10 +5,11 @@
 #include <cstdint>
 
 namespace salf {
-    template<typename Type>
+    template <typename Type>
     concept whole_number = std::integral<Type> && !std::same_as<Type, bool>;
 
-    struct fix_t {//24.8
+    struct fix_t {
+        //24.8
         int32_t num = 0;
 
         static constexpr int SHIFT = 8;
@@ -41,15 +42,33 @@ namespace salf {
             return (num + HALF) >> SHIFT;
         }
 
-        [[nodiscard]] constexpr explicit operator float() const noexcept { return toFloat(); }
-        [[nodiscard]] constexpr explicit operator int32_t() const noexcept { return toInt(); }
+        [[nodiscard]] constexpr explicit operator float() const noexcept {
+            return toFloat();
+        }
 
-        [[nodiscard]] constexpr fix_t operator+() const noexcept { return *this; }
-        [[nodiscard]] constexpr fix_t operator-() const noexcept { return {-num}; }
+        [[nodiscard]] constexpr explicit operator int32_t() const noexcept {
+            return toInt();
+        }
 
-        [[nodiscard]] constexpr fix_t operator+(fix_t other) const noexcept { return {num + other.num}; }
-        [[nodiscard]] constexpr fix_t operator-(fix_t other) const noexcept { return {num - other.num}; }
-        [[nodiscard]] constexpr fix_t operator%(fix_t other) const noexcept { return {num % other.num}; }
+        [[nodiscard]] constexpr fix_t operator+() const noexcept {
+            return *this;
+        }
+
+        [[nodiscard]] constexpr fix_t operator-() const noexcept {
+            return {-num};
+        }
+
+        [[nodiscard]] constexpr fix_t operator+(fix_t other) const noexcept {
+            return {num + other.num};
+        }
+
+        [[nodiscard]] constexpr fix_t operator-(fix_t other) const noexcept {
+            return {num - other.num};
+        }
+
+        [[nodiscard]] constexpr fix_t operator%(fix_t other) const noexcept {
+            return {num % other.num};
+        }
 
         [[nodiscard]] constexpr fix_t operator*(fix_t other) const noexcept {
             int64_t product = static_cast<int64_t>(num) * other.num;
@@ -99,29 +118,48 @@ namespace salf {
             return {left.num % (static_cast<int32_t>(right) << SHIFT)};
         }
 
-        constexpr fix_t &operator+=(fix_t other) noexcept {
+        constexpr fix_t& operator+=(fix_t other) noexcept {
             num += other.num;
             return *this;
         }
 
-        constexpr fix_t &operator-=(fix_t other) noexcept {
+        constexpr fix_t& operator-=(fix_t other) noexcept {
             num -= other.num;
             return *this;
         }
 
-        constexpr fix_t &operator*=(fix_t other) noexcept { return *this = *this * other; }
-        constexpr fix_t &operator/=(fix_t other) noexcept { return *this = *this / other; }
+        constexpr fix_t& operator*=(fix_t other) noexcept {
+            return *this = *this * other;
+        }
 
-        constexpr fix_t &operator%=(fix_t other) noexcept {
+        constexpr fix_t& operator/=(fix_t other) noexcept {
+            return *this = *this / other;
+        }
+
+        constexpr fix_t& operator%=(fix_t other) noexcept {
             num %= other.num;
             return *this;
         }
 
-        constexpr fix_t &operator+=(whole_number auto other) noexcept { return *this = *this + other; }
-        constexpr fix_t &operator-=(whole_number auto other) noexcept { return *this = *this - other; }
-        constexpr fix_t &operator*=(whole_number auto other) noexcept { return *this = *this * other; }
-        constexpr fix_t &operator/=(whole_number auto other) noexcept { return *this = *this / other; }
-        constexpr fix_t &operator%=(whole_number auto other) noexcept { return *this = *this % other; }
+        constexpr fix_t& operator+=(whole_number auto other) noexcept {
+            return *this = *this + other;
+        }
+
+        constexpr fix_t& operator-=(whole_number auto other) noexcept {
+            return *this = *this - other;
+        }
+
+        constexpr fix_t& operator*=(whole_number auto other) noexcept {
+            return *this = *this * other;
+        }
+
+        constexpr fix_t& operator/=(whole_number auto other) noexcept {
+            return *this = *this / other;
+        }
+
+        constexpr fix_t& operator%=(whole_number auto other) noexcept {
+            return *this = *this % other;
+        }
 
         [[nodiscard]] constexpr fix_t operator&(whole_number auto mask) const noexcept {
             return {num & static_cast<int32_t>(mask)};
@@ -135,17 +173,17 @@ namespace salf {
             return {num ^ static_cast<int32_t>(mask)};
         }
 
-        constexpr fix_t &operator&=(whole_number auto mask) noexcept {
+        constexpr fix_t& operator&=(whole_number auto mask) noexcept {
             num &= static_cast<int32_t>(mask);
             return *this;
         }
 
-        constexpr fix_t &operator|=(whole_number auto mask) noexcept {
+        constexpr fix_t& operator|=(whole_number auto mask) noexcept {
             num |= static_cast<int32_t>(mask);
             return *this;
         }
 
-        constexpr fix_t &operator^=(whole_number auto mask) noexcept {
+        constexpr fix_t& operator^=(whole_number auto mask) noexcept {
             num ^= static_cast<int32_t>(mask);
             return *this;
         }
@@ -158,17 +196,17 @@ namespace salf {
             return {num >> shift};
         }
 
-        constexpr fix_t &operator<<=(int shift) noexcept {
+        constexpr fix_t& operator<<=(int shift) noexcept {
             num = static_cast<int32_t>(static_cast<uint32_t>(num) << shift);
             return *this;
         }
 
-        constexpr fix_t &operator>>=(int shift) noexcept {
+        constexpr fix_t& operator>>=(int shift) noexcept {
             num >>= shift;
             return *this;
         }
 
-        constexpr auto operator<=>(const fix_t &) const = default;
+        constexpr auto operator<=>(const fix_t&) const = default;
     };
 
     struct angle_t {
@@ -177,11 +215,21 @@ namespace salf {
         static constexpr uint16_t QUARTER = 16384;
         static constexpr uint16_t HALF = 32768;
 
-        [[nodiscard]] constexpr explicit operator uint16_t() const noexcept { return num; }
-        [[nodiscard]] constexpr explicit operator int32_t() const noexcept { return static_cast<int32_t>(num); }
+        [[nodiscard]] constexpr explicit operator uint16_t() const noexcept {
+            return num;
+        }
 
-        [[nodiscard]] constexpr angle_t operator+() const noexcept { return *this; }
-        [[nodiscard]] constexpr angle_t operator-() const noexcept { return {static_cast<uint16_t>(-num)}; }
+        [[nodiscard]] constexpr explicit operator int32_t() const noexcept {
+            return static_cast<int32_t>(num);
+        }
+
+        [[nodiscard]] constexpr angle_t operator+() const noexcept {
+            return *this;
+        }
+
+        [[nodiscard]] constexpr angle_t operator-() const noexcept {
+            return {static_cast<uint16_t>(-num)};
+        }
 
         [[nodiscard]] constexpr angle_t operator+(angle_t other) const noexcept {
             return {static_cast<uint16_t>(num + other.num)};
@@ -223,21 +271,35 @@ namespace salf {
             return {static_cast<uint16_t>(left.num % right)};
         }
 
-        constexpr angle_t &operator+=(angle_t other) noexcept {
+        constexpr angle_t& operator+=(angle_t other) noexcept {
             num += other.num;
             return *this;
         }
 
-        constexpr angle_t &operator-=(angle_t other) noexcept {
+        constexpr angle_t& operator-=(angle_t other) noexcept {
             num -= other.num;
             return *this;
         }
 
-        constexpr angle_t &operator+=(whole_number auto other) noexcept { return *this = *this + other; }
-        constexpr angle_t &operator-=(whole_number auto other) noexcept { return *this = *this - other; }
-        constexpr angle_t &operator*=(whole_number auto other) noexcept { return *this = *this * other; }
-        constexpr angle_t &operator/=(whole_number auto other) noexcept { return *this = *this / other; }
-        constexpr angle_t &operator%=(whole_number auto other) noexcept { return *this = *this % other; }
+        constexpr angle_t& operator+=(whole_number auto other) noexcept {
+            return *this = *this + other;
+        }
+
+        constexpr angle_t& operator-=(whole_number auto other) noexcept {
+            return *this = *this - other;
+        }
+
+        constexpr angle_t& operator*=(whole_number auto other) noexcept {
+            return *this = *this * other;
+        }
+
+        constexpr angle_t& operator/=(whole_number auto other) noexcept {
+            return *this = *this / other;
+        }
+
+        constexpr angle_t& operator%=(whole_number auto other) noexcept {
+            return *this = *this % other;
+        }
 
         [[nodiscard]] constexpr angle_t operator&(whole_number auto mask) const noexcept {
             return {static_cast<uint16_t>(num & mask)};
@@ -251,17 +313,17 @@ namespace salf {
             return {static_cast<uint16_t>(num ^ mask)};
         }
 
-        constexpr angle_t &operator&=(whole_number auto mask) noexcept {
+        constexpr angle_t& operator&=(whole_number auto mask) noexcept {
             num &= static_cast<uint16_t>(mask);
             return *this;
         }
 
-        constexpr angle_t &operator|=(whole_number auto mask) noexcept {
+        constexpr angle_t& operator|=(whole_number auto mask) noexcept {
             num |= static_cast<uint16_t>(mask);
             return *this;
         }
 
-        constexpr angle_t &operator^=(whole_number auto mask) noexcept {
+        constexpr angle_t& operator^=(whole_number auto mask) noexcept {
             num ^= static_cast<uint16_t>(mask);
             return *this;
         }
@@ -274,12 +336,12 @@ namespace salf {
             return {static_cast<uint16_t>(num >> shift)};
         }
 
-        constexpr angle_t &operator<<=(int shift) noexcept {
+        constexpr angle_t& operator<<=(int shift) noexcept {
             num <<= shift;
             return *this;
         }
 
-        constexpr angle_t &operator>>=(int shift) noexcept {
+        constexpr angle_t& operator>>=(int shift) noexcept {
             num >>= shift;
             return *this;
         }
@@ -295,15 +357,20 @@ namespace salf {
             return target;
         }
 
-        constexpr auto operator<=>(const angle_t &) const = default;
+        constexpr auto operator<=>(const angle_t&) const = default;
     };
 
     struct fix_t2 {
         fix_t value1;
         fix_t value2;
 
-        [[nodiscard]] constexpr fix_t2 operator+() const noexcept { return *this; }
-        [[nodiscard]] constexpr fix_t2 operator-() const noexcept { return {-value1, -value2}; }
+        [[nodiscard]] constexpr fix_t2 operator+() const noexcept {
+            return *this;
+        }
+
+        [[nodiscard]] constexpr fix_t2 operator-() const noexcept {
+            return {-value1, -value2};
+        }
 
         [[nodiscard]] constexpr fix_t2 operator+(fix_t2 other) const noexcept {
             return {value1 + other.value1, value2 + other.value2};
@@ -337,32 +404,48 @@ namespace salf {
             return {left.value1 / right, left.value2 / right};
         }
 
-        constexpr fix_t2 &operator+=(fix_t2 other) noexcept {
+        constexpr fix_t2& operator+=(fix_t2 other) noexcept {
             value1 += other.value1;
             value2 += other.value2;
             return *this;
         }
 
-        constexpr fix_t2 &operator-=(fix_t2 other) noexcept {
+        constexpr fix_t2& operator-=(fix_t2 other) noexcept {
             value1 -= other.value1;
             value2 -= other.value2;
             return *this;
         }
 
-        constexpr fix_t2 &operator*=(fix_t scalar) noexcept { return *this = *this * scalar; }
-        constexpr fix_t2 &operator/=(fix_t scalar) noexcept { return *this = *this / scalar; }
-        constexpr fix_t2 &operator*=(whole_number auto scalar) noexcept { return *this = *this * scalar; }
-        constexpr fix_t2 &operator/=(whole_number auto scalar) noexcept { return *this = *this / scalar; }
+        constexpr fix_t2& operator*=(fix_t scalar) noexcept {
+            return *this = *this * scalar;
+        }
 
-        constexpr auto operator<=>(const fix_t2 &) const = default;
+        constexpr fix_t2& operator/=(fix_t scalar) noexcept {
+            return *this = *this / scalar;
+        }
+
+        constexpr fix_t2& operator*=(whole_number auto scalar) noexcept {
+            return *this = *this * scalar;
+        }
+
+        constexpr fix_t2& operator/=(whole_number auto scalar) noexcept {
+            return *this = *this / scalar;
+        }
+
+        constexpr auto operator<=>(const fix_t2&) const = default;
     };
 
     struct angle_t2 {
         angle_t value1;
         angle_t value2;
 
-        [[nodiscard]] constexpr angle_t2 operator+() const noexcept { return *this; }
-        [[nodiscard]] constexpr angle_t2 operator-() const noexcept { return {-value1, -value2}; }
+        [[nodiscard]] constexpr angle_t2 operator+() const noexcept {
+            return *this;
+        }
+
+        [[nodiscard]] constexpr angle_t2 operator-() const noexcept {
+            return {-value1, -value2};
+        }
 
         [[nodiscard]] constexpr angle_t2 operator+(angle_t2 other) const noexcept {
             return {value1 + other.value1, value2 + other.value2};
@@ -396,21 +479,29 @@ namespace salf {
             return {left.value1 % right, left.value2 % right};
         }
 
-        constexpr angle_t2 &operator+=(angle_t2 other) noexcept {
+        constexpr angle_t2& operator+=(angle_t2 other) noexcept {
             value1 += other.value1;
             value2 += other.value2;
             return *this;
         }
 
-        constexpr angle_t2 &operator-=(angle_t2 other) noexcept {
+        constexpr angle_t2& operator-=(angle_t2 other) noexcept {
             value1 -= other.value1;
             value2 -= other.value2;
             return *this;
         }
 
-        constexpr angle_t2 &operator*=(whole_number auto other) noexcept { return *this = *this * other; }
-        constexpr angle_t2 &operator/=(whole_number auto other) noexcept { return *this = *this / other; }
-        constexpr angle_t2 &operator%=(whole_number auto other) noexcept { return *this = *this % other; }
+        constexpr angle_t2& operator*=(whole_number auto other) noexcept {
+            return *this = *this * other;
+        }
+
+        constexpr angle_t2& operator/=(whole_number auto other) noexcept {
+            return *this = *this / other;
+        }
+
+        constexpr angle_t2& operator%=(whole_number auto other) noexcept {
+            return *this = *this % other;
+        }
 
         [[nodiscard]] constexpr angle_t2 rotateToward(angle_t2 target, uint16_t maxStep) const noexcept {
             return {
@@ -419,6 +510,6 @@ namespace salf {
             };
         }
 
-        constexpr auto operator<=>(const angle_t2 &) const = default;
+        constexpr auto operator<=>(const angle_t2&) const = default;
     };
 }

@@ -6,7 +6,7 @@
 VkManager GameCore::vkManager;
 
 int GameCore::startGame() {
-    if (vkManager.init()==-1) return -1;
+    if (vkManager.init() == -1) return -1;
 
     salf::thread::affinityInit();
     logicThread.startThread();
@@ -24,4 +24,3 @@ int GameCore::startGame() {
     salf::thread::affinityShutdown();
     return 0;
 }
-

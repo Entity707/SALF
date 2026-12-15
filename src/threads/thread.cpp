@@ -65,6 +65,7 @@ namespace {
 #if defined(_WIN32)
         struct ThreadTimer {
             HANDLE handle = nullptr;
+
             ThreadTimer() noexcept {
                 handle = CreateWaitableTimerExW(
                     nullptr,
@@ -73,6 +74,7 @@ namespace {
                     TIMER_ALL_ACCESS
                 );
             }
+
             ~ThreadTimer() noexcept {
                 if (handle) CloseHandle(handle);
             }
@@ -116,9 +118,9 @@ namespace salf::thread::detail {
         int64_t start = getTime();
         if (start >= end) return;
 
-        int64_t sleepTarget = end-spinMargin;
+        int64_t sleepTarget = end - spinMargin;
         if (supportsHighResTimer() && start < sleepTarget) {
-            int64_t sleepDuration = std::min(sleepTarget-start, maxHold);
+            int64_t sleepDuration = std::min(sleepTarget - start, maxHold);
             highResShortSleep(sleepDuration);
             return;
         }

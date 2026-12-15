@@ -49,8 +49,10 @@ int VkManager::init() {
 
 
     salf::vk::Element2D rect{};
-    rect.pos[0] = 100;  rect.pos[1] = 100;
-    rect.size[0] = 300; rect.size[1] = 120;
+    rect.pos[0] = 100;
+    rect.pos[1] = 100;
+    rect.size[0] = 300;
+    rect.size[1] = 120;
     rect.color = 0x2060C0FF;
     rect.borderColor = 0xFFFFFFFF;
     rect.borderWidth = 4;

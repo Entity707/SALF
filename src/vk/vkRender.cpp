@@ -124,12 +124,12 @@ namespace salf::vk::detail {
     int drawFrame(VulkanContext& vulkanContext) {
         FrameData& frame = vulkanContext.frames[vulkanContext.frameNumber % FRAMES_IN_FLIGHT];
         auto t0 = thread::detail::getTime();
+        vkWaitForFences(vulkanContext.device, 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX);
 
+        auto t1 = thread::detail::getTime();
         uint32_t imageIndex = 0;
         VkResult result = vkAcquireNextImageKHR(vulkanContext.device, vulkanContext.swapchain.swapchain, UINT64_MAX,
                                                 frame.imageAvailableSemaphore, VK_NULL_HANDLE, &imageIndex);
-        auto t1 = thread::detail::getTime();
-        vkWaitForFences(vulkanContext.device, 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX);
         auto t2 = thread::detail::getTime();
         if (result == VK_ERROR_OUT_OF_DATE_KHR) return recreateSwapchain(vulkanContext);
         if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) return -1;
@@ -137,7 +137,8 @@ namespace salf::vk::detail {
 
         const uint32_t elementCount = static_cast<uint32_t>(std::min<size_t>(vulkanContext.elements.size(), 16384));
         if (elementCount > 0) {
-            memcpy(frame.element2DSSBO.info.pMappedData, vulkanContext.elements.data(), elementCount * sizeof(Element2D));
+            memcpy(frame.element2DSSBO.info.pMappedData, vulkanContext.elements.data(),
+                   elementCount * sizeof(Element2D));
         }
 
         vkResetCommandBuffer(frame.commandBuffer, 0);
@@ -163,8 +164,9 @@ namespace salf::vk::detail {
         submitInfo.pCommandBufferInfos = &commandInfo;
         submitInfo.signalSemaphoreInfoCount = 1;
         submitInfo.pSignalSemaphoreInfos = &signalInfo;
-        if (vkQueueSubmit2(vulkanContext.graphicsQueue, 1, &submitInfo, frame.inFlightFence) != VK_SUCCESS) return -1;
         auto t3 = thread::detail::getTime();
+        if (vkQueueSubmit2(vulkanContext.graphicsQueue, 1, &submitInfo, frame.inFlightFence) != VK_SUCCESS) return -1;
+        auto t4 = thread::detail::getTime();
         VkSwapchainKHR swapchainHandle = vulkanContext.swapchain.swapchain;
         VkPresentInfoKHR presentInfo{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
         presentInfo.waitSemaphoreCount = 1;
@@ -173,12 +175,13 @@ namespace salf::vk::detail {
         presentInfo.pSwapchains = &swapchainHandle;
         presentInfo.pImageIndices = &imageIndex;
         result = vkQueuePresentKHR(vulkanContext.presentQueue, &presentInfo);
-        auto t4 = thread::detail::getTime();
-        if (t4 - t0 > 2000000) {
-            std::cout << "SPIKE (ms): acquire =" << (t1 - t0) / 1e6
-                      << " fence =" << (t2 - t1) / 1e6
-                      << " submit=" << (t3 - t2) / 1e6
-                      << " present=" << (t4 - t3) / 1e6 << std::endl;
+        auto t5 = thread::detail::getTime();
+        if (t5 - t0 > 1000000) {
+            std::cout << "SPIKE (ms): fence =" << (t1 - t0) / 1e6
+                << " aquire =" << (t2 - t1) / 1e6
+                << " fence reset =" << (t3 - t2) / 1e6
+                << " submit =" << (t4 - t3) / 1e6
+                << " present =" << (t5 - t4) / 1e6 << std::endl;
         }
         vulkanContext.frameNumber++;
         if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) return recreateSwapchain(vulkanContext);

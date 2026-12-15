@@ -11,15 +11,16 @@ namespace salf::util {
     enum class LogType {
         PERFORMANCE = 0,
         HARDWARE = 1,
-        EVENT = 2
+        SOFTWARE = 2,
+        EVENT = 3
     };
 
     namespace detail {
-        quill::Logger *getLogger();
+        quill::Logger* getLogger();
 
         std::string_view getLogTypeString(LogType type);
 
-        std::string formatLog(char const *message, auto &&... args) {
+        std::string formatLog(char const* message, auto&&... args) {
             return fmtquill::vformat(message, fmtquill::make_format_args(args...));
         }
     }
@@ -27,24 +28,24 @@ namespace salf::util {
     void initLoggers();
 
 
-    void logInfo(LogType type, char const *message, auto &&... args) {
+    void logInfo(LogType type, char const* message, auto&&... args) {
         quill::info(detail::getLogger(), "{}{}",
-                 detail::getLogTypeString(type),
-                 detail::formatLog(message, std::forward<decltype(args)>(args)...));
-    }
-
-    void logWarning(LogType type, char const *message, auto &&... args) {
-        quill::warning(detail::getLogger(), "{}{}",
                     detail::getLogTypeString(type),
                     detail::formatLog(message, std::forward<decltype(args)>(args)...));
     }
 
+    void logWarning(LogType type, char const* message, auto&&... args) {
+        quill::warning(detail::getLogger(), "{}{}",
+                       detail::getLogTypeString(type),
+                       detail::formatLog(message, std::forward<decltype(args)>(args)...));
+    }
 
-    void logWarning(char const *message, auto... args) {
+
+    void logWarning(char const* message, auto... args) {
         quill::warning(detail::getLogger(), detail::getLogger(), message, args...);
     }
 
-    void logError(char const *message, auto... args) {
+    void logError(char const* message, auto... args) {
         quill::error(detail::getLogger(), message, args...);
     }
 }

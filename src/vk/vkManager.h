@@ -80,7 +80,7 @@ namespace salf::vk::detail {
     struct VulkanContext {
         //lasts for the entire application
         vkb::Instance instance;
-        SDL_Window *window = nullptr;
+        SDL_Window* window = nullptr;
         VkSurfaceKHR surface = VK_NULL_HANDLE;
         vkb::PhysicalDevice physicalDevice;
         vkb::Device device;
@@ -109,11 +109,11 @@ namespace salf::vk::detail {
         std::vector<Element2D> elements;
     };
 
-    inline VkPipeline getGraphicsPipeline(VulkanContext *vulkanContext, GraphicsPipeline graphicsPipeline) {
+    inline VkPipeline getGraphicsPipeline(VulkanContext* vulkanContext, GraphicsPipeline graphicsPipeline) {
         return vulkanContext->graphicsPipelines[static_cast<int>(graphicsPipeline)];
     }
 
-    inline VkPipeline getComputePipeline(VulkanContext *vulkanContext, ComputePipeline computePipeline) {
+    inline VkPipeline getComputePipeline(VulkanContext* vulkanContext, ComputePipeline computePipeline) {
         return vulkanContext->computePipelines[static_cast<int>(computePipeline)];
     }
 }
@@ -124,8 +124,9 @@ public:
     int init();
     void cleanup();
     void render();
-private:
-    salf::vk::detail::VulkanContext *vulkanContext;
 
-    static void vkInitFailed(char const *message);
+private:
+    salf::vk::detail::VulkanContext* vulkanContext;
+
+    static void vkInitFailed(char const* message);
 };

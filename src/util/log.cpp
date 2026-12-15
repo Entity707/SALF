@@ -6,20 +6,22 @@
 #endif
 
 namespace {
-    char const *logTypeStrings[] = {"[PERFORMANCE] ", "[HARDWARE] ", "[EVENT] "};
-    quill::Logger *logger = nullptr;
+    char const* logTypeStrings[] = {"[PERFORMANCE] ", "[HARDWARE] ", "[SOFTWARE] ", "[EVENT] "};
+    quill::Logger* logger = nullptr;
     std::filesystem::path logPath = std::filesystem::path(PROJECT_ROOT_DIR) / "resources" / "logs" / "log.log";
-
 }
+
 namespace salf::util {
     namespace detail {
         quill::Logger* getLogger() {
             return logger;
         }
+
         std::string_view getLogTypeString(LogType logType) {
             return logTypeStrings[static_cast<std::size_t>(logType)];
         }
     }
+
     void initLoggers() {
         quill::Backend::start();
         auto consoleSink = quill::Frontend::create_or_get_sink<quill::ConsoleSink>("console_sink");
@@ -45,8 +47,4 @@ namespace salf::util {
                 quill::Timezone::GmtTime
             });
     }
-
-
-
-
 }

@@ -5,12 +5,9 @@ namespace salf::ui {
     struct UIData {
         int16_t x;
         int16_t y;
-        union data {
 
-        };
+        union data {};
     };
 }
 
-class UIManager {
-
-};
+class UIManager {};

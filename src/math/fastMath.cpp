@@ -244,7 +244,8 @@ namespace {
             if (value >= root + bit) {
                 value -= root + bit;
                 root = (root >> 1) + bit;
-            } else {
+            }
+            else {
                 root >>= 1;
             }
             bit >>= 2;
@@ -262,7 +263,7 @@ namespace salf::math {
         uint64_t wideRadiusSum = static_cast<uint64_t>(rSum.num);
 
         uint64_t distanceSquared = static_cast<uint64_t>(wideDeltaX * wideDeltaX) +
-                                   static_cast<uint64_t>(wideDeltaY * wideDeltaY);
+            static_cast<uint64_t>(wideDeltaY * wideDeltaY);
         uint64_t radiusSquared = wideRadiusSum * wideRadiusSum;
 
         return distanceSquared <= radiusSquared;
@@ -279,7 +280,7 @@ namespace salf::math {
         int64_t deltaY = static_cast<int64_t>(y2.num) - y1.num;
 
         uint64_t distanceSquared = static_cast<uint64_t>(deltaX * deltaX) +
-                                   static_cast<uint64_t>(deltaY * deltaY);
+            static_cast<uint64_t>(deltaY * deltaY);
         if (distanceSquared == 0) return {0};
 
         if (distanceSquared < (uint64_t{1} << 62)) {
@@ -323,10 +324,12 @@ namespace salf::math {
         if (x.num < 0) {
             if (y.num >= 0) {
                 angle = static_cast<uint16_t>(angle_t::HALF - angle);
-            } else {
+            }
+            else {
                 angle = static_cast<uint16_t>(angle_t::HALF + angle);
             }
-        } else if (y.num < 0) {
+        }
+        else if (y.num < 0) {
             angle = static_cast<uint16_t>(-angle);
         }
 

@@ -20,7 +20,10 @@ namespace salf::thread {
 
 class Thread {
 public:
-    explicit Thread(salf::thread::CorePreference preference = salf::thread::CorePreference::None) noexcept : corePreference(preference) {}
+    explicit Thread(
+        salf::thread::CorePreference preference = salf::thread::CorePreference::None) noexcept : corePreference(
+        preference) {}
+
     virtual ~Thread() {
         stopThread();
     }
@@ -28,15 +31,15 @@ public:
     virtual void startThread() {
         if (corePreference == salf::thread::CorePreference::PCore) {
             salf::thread::reservePCore();
-        } else if (corePreference == salf::thread::CorePreference::ECore) {
+        }
+        else if (corePreference == salf::thread::CorePreference::ECore) {
             salf::thread::reserveECore();
         }
         running.store(true, std::memory_order_relaxed);
         thread = std::jthread(&Thread::threadEntry, this);
-
     }
 
-    void stopThread() noexcept{
+    void stopThread() noexcept {
         running.store(false, std::memory_order_relaxed);
     };
 
@@ -50,16 +53,17 @@ private:
     virtual void loop() = 0;
     std::jthread thread;
     salf::thread::CorePreference corePreference;
+
     void threadEntry() {
         if (corePreference == salf::thread::CorePreference::PCore) {
             salf::thread::waitAndApplyPCores();
-        } else if (corePreference == salf::thread::CorePreference::ECore) {
+        }
+        else if (corePreference == salf::thread::CorePreference::ECore) {
             salf::thread::waitAndApplyECores();
         }
         loop();
     }
 
 protected:
-
     std::atomic_bool running = true;
 };

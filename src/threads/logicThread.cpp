@@ -11,7 +11,7 @@ void LogicThread::loop() {
     int64_t interval = 75000000;
     int64_t targetTime = salf::thread::detail::getTime() + interval;
     auto& eventHandler = EventHandler::getInstance();
-    ThreadProfiler &threadProfiler = ThreadProfiler::getInstance();
+    ThreadProfiler& threadProfiler = ThreadProfiler::getInstance();
     while (running) {
         int64_t currentTime = salf::thread::detail::getTime();
         if (currentTime >= targetTime) {
@@ -24,7 +24,9 @@ void LogicThread::loop() {
             eventHandler.tick();
             //TODO: logic
 
-            ThreadProfiler::getInstance().submitTickData(salf::thread::TickData{startTime, salf::thread::detail::getTime()});
+            ThreadProfiler::getInstance().submitTickData(salf::thread::TickData{
+                startTime, salf::thread::detail::getTime()
+            });
         }
 
         salf::thread::detail::spinWait(targetTime);
