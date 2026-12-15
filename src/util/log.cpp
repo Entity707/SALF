@@ -24,7 +24,7 @@ namespace salf::util {
         quill::Backend::start();
         auto consoleSink = quill::Frontend::create_or_get_sink<quill::ConsoleSink>("console_sink");
         auto rotatingFileSink = quill::Frontend::create_or_get_sink<quill::RotatingFileSink>(
-            logPath,
+            logPath.string(),
             []() {
                 quill::RotatingFileSinkConfig cfg;
                 cfg.set_open_mode('w');

@@ -17,6 +17,11 @@
 #include "vkFont.h"
 #include "vkShaderCompiler.h"
 
+#ifdef NDEBUG
+    constexpr bool enableValidation = false;
+#else
+    constexpr bool enableValidation = true;
+#endif
 
 namespace {
     SDL_Window* createWindow() {
@@ -334,7 +339,7 @@ namespace salf::vk::detail {
         vkb::InstanceBuilder instanceBuilder;
         Uint32 count;
         char const* const* instanceExtensions = SDL_Vulkan_GetInstanceExtensions(&count);
-        auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers().
+        auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers(enableValidation).
                                               //RELEASE: remove validation layers on release
                                               enable_extensions(count, instanceExtensions).require_api_version(1, 3, 0).
                                               build();

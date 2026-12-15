@@ -8,19 +8,6 @@
 #include "../util/log.h"
 
 namespace {
-    // int recreateSwapchain(salf::vk::detail::VulkanContext &vulkanContext, salf::vk::detail::RenderData &data) {
-    //     vulkanContext.
-    //
-    //     for (auto swapchain_image_data: data.swapchainImageData) {
-    //         vulkanContext.disp.destroyFramebuffer(swapchain_image_data.framebuffer, nullptr);
-    //         vulkanContext.disp.destroyImageView(swapchain_image_data.swapchainImageView, nullptr);
-    //         vulkanContext.disp.destroySemaphore(swapchain_image_data.semaphoreFinished, nullptr);
-    //     }
-    //
-    //     if (0 != salf::vk::detail::createSwapchain(vulkanContext)) return -1;
-    //     if (0 != salf::vk::detail::createSwapchainImageData(vulkanContext, data)) return -1;
-    //     return 0;
-    // }
     constexpr float uiHeight = 1080.0f;
     constexpr float uiWidth = 1920.0f;
 }
