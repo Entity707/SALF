@@ -17,11 +17,14 @@ void RenderThread::loop() {
     // int64_t interval = 0;
     // threadProfiler.setTargetFps(0);//TODO: change this so its not hard coded
 
-    // int64_t interval = 1388889;
-    // threadProfiler.setTargetFps(720);
+    int64_t interval = 1388889;
+    threadProfiler.setTargetFps(720);
 
-    int64_t interval = 8333333;
-    threadProfiler.setTargetFps(120);
+    // int64_t interval = 4166667;
+    // threadProfiler.setTargetFps(240);
+
+    // int64_t interval = 8333333;
+    // threadProfiler.setTargetFps(120);
 
     // int64_t interval = 16666667;
     // threadProfiler.setTargetFps(60);//on macs 60 makes frame timing much more consistent
