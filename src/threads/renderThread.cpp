@@ -11,10 +11,23 @@
 void RenderThread::loop() {
     salf::thread::reservePCore();
     SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
-    int64_t interval = 1388889;
-    ThreadProfiler::getInstance().setTargetFps(720);//TODO: change this so its not hard coded
-    int64_t targetTime = salf::thread::detail::getTime() + interval;
+
     ThreadProfiler &threadProfiler = ThreadProfiler::getInstance();
+
+    // int64_t interval = 0;
+    // threadProfiler.setTargetFps(0);//TODO: change this so its not hard coded
+
+    // int64_t interval = 1388889;
+    // threadProfiler.setTargetFps(720);
+
+    int64_t interval = 8333333;
+    threadProfiler.setTargetFps(120);
+
+    // int64_t interval = 16666667;
+    // threadProfiler.setTargetFps(60);//on macs 60 makes frame timing much more consistent
+
+    int64_t targetTime = salf::thread::detail::getTime() + interval;
+
     while (running) {
         int64_t currentTime = salf::thread::detail::getTime();
         if (currentTime >= targetTime || interval == 0) {

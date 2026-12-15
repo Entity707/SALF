@@ -48,8 +48,8 @@ set(MINIAUDIO_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(MINIAUDIO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/miniaudio EXCLUDE_FROM_ALL)
 
-add_library(nanotime INTERFACE)
-target_include_directories(nanotime INTERFACE external/nanotime)
+add_library(stb INTERFACE)
+target_include_directories(stb INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/external/stb/include)
 
 set(QUILL_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(QUILL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -152,6 +152,12 @@ add_executable(SALF
         src/threads/threadProfiler.h
         src/threads/threadAffinity.cpp
         src/threads/threadAffinity.h
+        src/ui/uiManager.cpp
+        src/ui/uiManager.h
+        src/ui/uiElement.cpp
+        src/ui/uiElement.h
+        src/vk/vkFont.cpp
+        src/vk/vkFont.h
 )
 
 add_executable(generateSinCache
@@ -188,12 +194,12 @@ target_link_libraries(SALF PRIVATE
         nlohmann_json::nlohmann_json
         quill::quill
         miniaudio
-        nanotime
         absl::flat_hash_map
         absl::flat_hash_set
         absl::inlined_vector
         moodyCamel
         frozen
+        stb
         ${CMAKE_DL_LIBS}
 )
 

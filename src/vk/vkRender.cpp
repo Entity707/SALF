@@ -21,14 +21,14 @@ namespace {
     //     if (0 != salf::vk::detail::createSwapchainImageData(vulkanContext, data)) return -1;
     //     return 0;
     // }
-    constexpr float uiHeight = 1920.0f;
-    constexpr float uiWidth = 1080.0f;
+    constexpr float uiHeight = 1080.0f;
+    constexpr float uiWidth = 1920.0f;
 }
 
 namespace salf::vk::detail {
-    int recordCommandBuffer(VulkanContext &vulkanContext, uint32_t imageIndex, uint32_t elementCount) {
-        FrameData &frame = vulkanContext.frames[vulkanContext.frameNumber % FRAMES_IN_FLIGHT];
-        SwapchainImage &image = vulkanContext.swapchain.images[imageIndex];
+    int recordCommandBuffer(VulkanContext& vulkanContext, uint32_t imageIndex, uint32_t elementCount) {
+        FrameData& frame = vulkanContext.frames[vulkanContext.frameNumber % FRAMES_IN_FLIGHT];
+        SwapchainImage& image = vulkanContext.swapchain.images[imageIndex];
         VkCommandBuffer cmd = frame.commandBuffer;
         const VkExtent2D extent = vulkanContext.swapchain.swapchain.extent;
 
@@ -80,8 +80,8 @@ namespace salf::vk::detail {
         const float vh = uiHeight * scale;
         VkViewport viewport = {(extent.width - vw) * 0.5f, (extent.height - vh) * 0.5f, vw, vh, 0.0f, 1.0f};
         VkRect2D scissor = {
-            {(int32_t) std::floor(viewport.x), (int32_t) std::floor(viewport.y)},
-            {(uint32_t) std::ceil(vw), (uint32_t) std::ceil(vh)}
+            {(int32_t)std::floor(viewport.x), (int32_t)std::floor(viewport.y)},
+            {(uint32_t)std::ceil(vw), (uint32_t)std::ceil(vh)}
         };
         scissor.extent.width = std::min(scissor.extent.width, extent.width - scissor.offset.x);
         scissor.extent.height = std::min(scissor.extent.height, extent.height - scissor.offset.y);
@@ -122,7 +122,69 @@ namespace salf::vk::detail {
         }
         return 0;
     }
-    int drawFrame(VulkanContext &vulkanContext) {
-        return recordCommandBuffer(vulkanContext, 0, 0);
+
+    int recreateSwapchain(VulkanContext& vulkanContext) {
+        vkDeviceWaitIdle(vulkanContext.device);
+        for (auto& image : vulkanContext.swapchain.images) {
+            vkDestroyImageView(vulkanContext.device, image.imageView, nullptr);
+            vkDestroySemaphore(vulkanContext.device, image.renderFinishedSemaphore, nullptr);
+        }
+        if (createSwapchain(vulkanContext) != 0) return -1;
+        return createSwapchainImageData(vulkanContext);
+    }
+
+    int drawFrame(VulkanContext& vulkanContext) {
+        FrameData& frame = vulkanContext.frames[vulkanContext.frameNumber % FRAMES_IN_FLIGHT];
+        vkWaitForFences(vulkanContext.device, 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX);
+
+        uint32_t imageIndex = 0;
+        VkResult result = vkAcquireNextImageKHR(vulkanContext.device, vulkanContext.swapchain.swapchain, UINT64_MAX,
+                                                frame.imageAvailableSemaphore, VK_NULL_HANDLE, &imageIndex);
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) return recreateSwapchain(vulkanContext);
+        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) return -1;
+        vkResetFences(vulkanContext.device, 1, &frame.inFlightFence);
+
+        const uint32_t elementCount = static_cast<uint32_t>(std::min<size_t>(vulkanContext.elements.size(), 16384));
+        if (elementCount > 0) {
+            memcpy(frame.element2DSSBO.info.pMappedData, vulkanContext.elements.data(), elementCount * sizeof(Element2D));
+        }
+
+        vkResetCommandBuffer(frame.commandBuffer, 0);
+        if (recordCommandBuffer(vulkanContext, imageIndex, elementCount) != 0) return -1;
+
+        SwapchainImage& swapchainImage = vulkanContext.swapchain.images[imageIndex];
+
+        VkSemaphoreSubmitInfo waitInfo{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
+        waitInfo.semaphore = frame.imageAvailableSemaphore;
+        waitInfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+        VkSemaphoreSubmitInfo signalInfo{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
+        signalInfo.semaphore = swapchainImage.renderFinishedSemaphore;
+        signalInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+
+        VkCommandBufferSubmitInfo commandInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
+        commandInfo.commandBuffer = frame.commandBuffer;
+
+        VkSubmitInfo2 submitInfo{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+        submitInfo.waitSemaphoreInfoCount = 1;
+        submitInfo.pWaitSemaphoreInfos = &waitInfo;
+        submitInfo.commandBufferInfoCount = 1;
+        submitInfo.pCommandBufferInfos = &commandInfo;
+        submitInfo.signalSemaphoreInfoCount = 1;
+        submitInfo.pSignalSemaphoreInfos = &signalInfo;
+        if (vkQueueSubmit2(vulkanContext.graphicsQueue, 1, &submitInfo, frame.inFlightFence) != VK_SUCCESS) return -1;
+
+        VkSwapchainKHR swapchainHandle = vulkanContext.swapchain.swapchain;
+        VkPresentInfoKHR presentInfo{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+        presentInfo.waitSemaphoreCount = 1;
+        presentInfo.pWaitSemaphores = &swapchainImage.renderFinishedSemaphore;
+        presentInfo.swapchainCount = 1;
+        presentInfo.pSwapchains = &swapchainHandle;
+        presentInfo.pImageIndices = &imageIndex;
+        result = vkQueuePresentKHR(vulkanContext.presentQueue, &presentInfo);
+
+        vulkanContext.frameNumber++;
+        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) return recreateSwapchain(vulkanContext);
+        return result == VK_SUCCESS ? 0 : -1;
     }
 }

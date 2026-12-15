@@ -1,3 +1,8 @@
+#pragma clang diagnostic ignored "-Wnullability-completeness"
+#define VMA_IMPLEMENTATION
+#define VMA_STATIC_VULKAN_FUNCTIONS 1
+#define VMA_DYNAMIC_VULKAN_FUNCTIONS 0
+
 #include "vkInit.h"
 
 #include <iostream>
@@ -9,10 +14,12 @@
 #include "SDL3/SDL_vulkan.h"
 #include <vulkan/vk_enum_string_helper.h>
 
+#include "vkFont.h"
 #include "vkShaderCompiler.h"
 
+
 namespace {
-    SDL_Window *createWindow() {
+    SDL_Window* createWindow() {
         SDL_SetAppMetadata("SALF", "0.5.0", "SALF");
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             salf::util::logError(SDL_GetError());
@@ -22,7 +29,7 @@ namespace {
         return SDL_CreateWindow("SALF", 1920, 1080, windowFlags);
     }
 
-    VkSurfaceKHR createSurface(VkInstance instance, SDL_Window *window) {
+    VkSurfaceKHR createSurface(VkInstance instance, SDL_Window* window) {
         VkSurfaceKHR surface = VK_NULL_HANDLE;
         if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
             salf::util::logError("failed to create surface: {}", SDL_GetError());
@@ -30,7 +37,7 @@ namespace {
         return surface;
     }
 
-    int createElement2DPipelineLayout(salf::vk::detail::VulkanContext &vulkanContext) {
+    int createElement2DPipelineLayout(salf::vk::detail::VulkanContext& vulkanContext) {
         VkDescriptorSetLayoutBinding bindings[2] = {};
         bindings[0].binding = 0;
         bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -70,94 +77,15 @@ namespace {
         return 0;
     }
 
-    int createElement2DDescriptors(salf::vk::detail::VulkanContext &vulkanContext, VkImageView atlasView) {
-        VkSamplerCreateInfo samplerInfo = {};
-        samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-        samplerInfo.magFilter = VK_FILTER_LINEAR;
-        samplerInfo.minFilter = VK_FILTER_LINEAR;
-        samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-        samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        samplerInfo.maxLod = 0.0f; // no mips
-        samplerInfo.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
-        if (vkCreateSampler(vulkanContext.device, &samplerInfo, nullptr, &vulkanContext.atlasSampler) != VK_SUCCESS) {
-            salf::util::logError("atlas sampler creation failed");
-            return -1;
-        }
 
-        VkDescriptorPoolSize poolSizes[2] = {};
-        poolSizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        poolSizes[0].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
-        poolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSizes[1].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
-
-        VkDescriptorPoolCreateInfo poolInfo = {};
-        poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        poolInfo.maxSets = salf::vk::detail::FRAMES_IN_FLIGHT;
-        poolInfo.poolSizeCount = 2;
-        poolInfo.pPoolSizes = poolSizes;
-        if (vkCreateDescriptorPool(vulkanContext.device, &poolInfo, nullptr, &vulkanContext.element2DDescriptorPool) !=
-            VK_SUCCESS) {
-            salf::util::logError("descriptor pool creation failed");
-            return -1;
-        }
-
-        VkDescriptorSetLayout layouts[salf::vk::detail::FRAMES_IN_FLIGHT];
-        for (auto &l: layouts) l = vulkanContext.element2DSetLayout;
-
-        VkDescriptorSet sets[salf::vk::detail::FRAMES_IN_FLIGHT];
-        VkDescriptorSetAllocateInfo allocInfo = {};
-        allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        allocInfo.descriptorPool = vulkanContext.element2DDescriptorPool;
-        allocInfo.descriptorSetCount = salf::vk::detail::FRAMES_IN_FLIGHT;
-        allocInfo.pSetLayouts = layouts;
-        if (vkAllocateDescriptorSets(vulkanContext.device, &allocInfo, sets) != VK_SUCCESS) {
-            salf::util::logError("descriptor set allocation failed");
-            return -1;
-        }
-
-        VkDescriptorImageInfo imageInfo = {};
-        imageInfo.sampler = vulkanContext.atlasSampler;
-        imageInfo.imageView = atlasView;
-        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-
-        for (uint32_t i = 0; i < salf::vk::detail::FRAMES_IN_FLIGHT; i++) {
-            vulkanContext.frames[i].element2DSet = sets[i];
-
-            VkDescriptorBufferInfo bufferInfo = {};
-            bufferInfo.buffer = vulkanContext.frames[i].element2DSSBO.buffer;
-            bufferInfo.offset = 0;
-            bufferInfo.range = VK_WHOLE_SIZE;
-
-            VkWriteDescriptorSet writes[2] = {};
-            writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            writes[0].dstSet = sets[i];
-            writes[0].dstBinding = 0;
-            writes[0].descriptorCount = 1;
-            writes[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            writes[0].pBufferInfo = &bufferInfo;
-
-            writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            writes[1].dstSet = sets[i];
-            writes[1].dstBinding = 1;
-            writes[1].descriptorCount = 1;
-            writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            writes[1].pImageInfo = &imageInfo;
-
-            vkUpdateDescriptorSets(vulkanContext.device, 2, writes, 0, nullptr);
-        }
-        return 0;
-    }
-
-    void destroyElement2DDescriptors(salf::vk::detail::VulkanContext &vulkanContext) {
+    void destroyElement2DDescriptors(salf::vk::detail::VulkanContext& vulkanContext) {
         vkDestroyDescriptorPool(vulkanContext.device, vulkanContext.element2DDescriptorPool, nullptr);
         vkDestroySampler(vulkanContext.device, vulkanContext.atlasSampler, nullptr);
         vulkanContext.element2DDescriptorPool = VK_NULL_HANDLE;
         vulkanContext.atlasSampler = VK_NULL_HANDLE;
     }
 
-    int createGraphicsPipeline2D(salf::vk::detail::VulkanContext &vulkanContext,
+    int createGraphicsPipeline2D(salf::vk::detail::VulkanContext& vulkanContext,
                                  salf::vk::GraphicsPipeline graphicsPipeline, bool isTop) {
         if (vulkanContext.element2DPipelineLayout == VK_NULL_HANDLE && createElement2DPipelineLayout(vulkanContext) !=
             0)
@@ -229,7 +157,7 @@ namespace {
         blendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
         blendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
         blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-                                         VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+            VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
 
         VkPipelineColorBlendStateCreateInfo colorBlend = {};
         colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
@@ -279,18 +207,137 @@ namespace {
         vulkanContext.graphicsPipelines.push_back(pipeline);
         return 0;
     }
+
+    constexpr uint32_t MAX_ELEMENTS = 16384;
 }
 
 namespace salf::vk::detail {
-    int deviceInit(VulkanContext &vulkanContext) {
+    AllocatedBuffer createMappedBuffer(VmaAllocator allocator, VkDeviceSize size, VkBufferUsageFlags usage) {
+        AllocatedBuffer buffer;
+        VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+        bufferInfo.size = size;
+        bufferInfo.usage = usage;
+        VmaAllocationCreateInfo allocationInfo{};
+        allocationInfo.usage = VMA_MEMORY_USAGE_AUTO;
+        allocationInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
+            VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+        vmaCreateBuffer(allocator, &bufferInfo, &allocationInfo, &buffer.buffer, &buffer.allocation, &buffer.info);
+        return buffer;
+    }
+
+    int createElement2DBuffers(VulkanContext& vulkanContext) {
+        for (auto& frame : vulkanContext.frames) {
+            frame.element2DSSBO = createMappedBuffer(vulkanContext.allocator, MAX_ELEMENTS * sizeof(Element2D),
+                                                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+            if (!frame.element2DSSBO.buffer) return -1;
+        }
+        return 0;
+    }
+
+    int createAtlas(VulkanContext& vulkanContext) {
+        if (!buildFontAtlas(vulkanContext.font,
+                            std::string(PROJECT_ROOT_DIR) + "/resources/fonts/SpaceMono-Regular.ttf")) {
+            util::logError("failed to build atlas");
+            return -1;
+        }
+        vulkanContext.element2DAtlasWidth = vulkanContext.font.width;
+        vulkanContext.element2DAtlasHeight = vulkanContext.font.height;
+        vulkanContext.element2DSDFSpread = vulkanContext.font.spread;
+
+        AllocatedImage& image = vulkanContext.atlasImage;
+        image.extent = {(uint32_t)vulkanContext.font.width, (uint32_t)vulkanContext.font.height, 1};
+        image.format = VK_FORMAT_R8G8B8A8_UNORM;
+
+        VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        ii.imageType = VK_IMAGE_TYPE_2D;
+        ii.format = image.format;
+        ii.extent = image.extent;
+        ii.mipLevels = 1;
+        ii.arrayLayers = 1;
+        ii.samples = VK_SAMPLE_COUNT_1_BIT;
+        ii.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ii.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        VmaAllocationCreateInfo ai{};
+        ai.usage = VMA_MEMORY_USAGE_AUTO;
+        if (vmaCreateImage(vulkanContext.allocator, &ii, &ai, &image.image, &image.allocation, nullptr) != VK_SUCCESS)
+            return -1;
+
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image = image.image;
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = image.format;
+        vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        if (vkCreateImageView(vulkanContext.device, &vi, nullptr, &image.imageView) != VK_SUCCESS) return -1;
+
+        // staging
+        const VkDeviceSize bytes = vulkanContext.font.rgba.size();
+        AllocatedBuffer staging = createMappedBuffer(vulkanContext.allocator, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        memcpy(staging.info.pMappedData, vulkanContext.font.rgba.data(), bytes);
+
+        VkCommandBufferAllocateInfo ci{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+        ci.commandPool = vulkanContext.frames[0].commandPool;
+        ci.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        ci.commandBufferCount = 1;
+        VkCommandBuffer cmd;
+        vkAllocateCommandBuffers(vulkanContext.device, &ci, &cmd);
+        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        vkBeginCommandBuffer(cmd, &bi);
+
+        auto barrier = [&](VkImageLayout from, VkImageLayout to, VkPipelineStageFlags2 srcS, VkAccessFlags2 srcA,
+                           VkPipelineStageFlags2 dstS, VkAccessFlags2 dstA) {
+            VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
+            b.srcStageMask = srcS;
+            b.srcAccessMask = srcA;
+            b.dstStageMask = dstS;
+            b.dstAccessMask = dstA;
+            b.oldLayout = from;
+            b.newLayout = to;
+            b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            b.image = image.image;
+            b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            VkDependencyInfo d{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+            d.imageMemoryBarrierCount = 1;
+            d.pImageMemoryBarriers = &b;
+            vkCmdPipelineBarrier2(cmd, &d);
+        };
+        barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+
+        VkBufferImageCopy region{};
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = image.extent;
+        vkCmdCopyBufferToImage(cmd, staging.buffer, image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+
+        barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vkEndCommandBuffer(cmd);
+
+        VkCommandBufferSubmitInfo cs{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
+        cs.commandBuffer = cmd;
+        VkSubmitInfo2 si{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+        si.commandBufferInfoCount = 1;
+        si.pCommandBufferInfos = &cs;
+        vkQueueSubmit2(vulkanContext.graphicsQueue, 1, &si, VK_NULL_HANDLE);
+        vkQueueWaitIdle(vulkanContext.graphicsQueue);
+
+        vkFreeCommandBuffers(vulkanContext.device, vulkanContext.frames[0].commandPool, 1, &cmd);
+        vmaDestroyBuffer(vulkanContext.allocator, staging.buffer, staging.allocation);
+        return 0;
+    }
+
+    int deviceInit(VulkanContext& vulkanContext) {
         vulkanContext.window = createWindow();
 
         vkb::InstanceBuilder instanceBuilder;
         Uint32 count;
-        char const *const*instanceExtensions = SDL_Vulkan_GetInstanceExtensions(&count);
+        char const* const* instanceExtensions = SDL_Vulkan_GetInstanceExtensions(&count);
         auto instanceReturn = instanceBuilder.use_default_debug_messenger().request_validation_layers().
-                //RELEASE: remove validation layers on release
-                enable_extensions(count, instanceExtensions).require_api_version(1, 3, 0).build();
+                                              //RELEASE: remove validation layers on release
+                                              enable_extensions(count, instanceExtensions).require_api_version(1, 3, 0).
+                                              build();
         if (!instanceReturn) {
             util::logError(instanceReturn.error().message().c_str());
             return -1;
@@ -305,14 +352,13 @@ namespace salf::vk::detail {
         physicalDeviceFeatures.dynamicRendering = VK_TRUE;
 
         vkb::PhysicalDeviceSelector physicalDeviceSelector(vulkanContext.instance);
-
         auto physicalDeviceReturn = physicalDeviceSelector.set_required_features_13(physicalDeviceFeatures).set_surface(
             vulkanContext.surface).select();
         if (!physicalDeviceReturn) {
             util::logError(physicalDeviceReturn.error().message().c_str());
             return -1;
         }
-
+        vulkanContext.physicalDevice = physicalDeviceReturn.value();
         vkb::DeviceBuilder deviceBuilder{physicalDeviceReturn.value()};
 
         auto deviceReturn = deviceBuilder.build();
@@ -321,12 +367,24 @@ namespace salf::vk::detail {
             return -1;
         }
         vulkanContext.device = deviceReturn.value();
+        VmaAllocatorCreateInfo allocatorCreateInfo{};
+        allocatorCreateInfo.instance = vulkanContext.instance;
+        allocatorCreateInfo.physicalDevice = vulkanContext.physicalDevice;
+        allocatorCreateInfo.device = vulkanContext.device;
+        allocatorCreateInfo.vulkanApiVersion = VK_API_VERSION_1_3;
+        if (vmaCreateAllocator(&allocatorCreateInfo, &vulkanContext.allocator) != VK_SUCCESS) return -1;
         return 0;
     }
 
-    int createSwapchain(VulkanContext &vulkanContext) {
+    int createSwapchain(VulkanContext& vulkanContext) {
         vkb::SwapchainBuilder swapchainBuilder{vulkanContext.device};
-        auto swapchainReturn = swapchainBuilder.set_old_swapchain(vulkanContext.swapchain.swapchain).build();
+        auto swapchainReturn = swapchainBuilder.set_desired_format({
+                                                    VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR
+                                                }).set_old_swapchain(vulkanContext.swapchain.swapchain).
+                                                set_desired_present_mode(VK_PRESENT_MODE_MAILBOX_KHR).
+                                                add_fallback_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR).
+                                                add_fallback_present_mode(VK_PRESENT_MODE_FIFO_LATEST_READY_KHR).
+                                                add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR).build();
         if (!swapchainReturn) {
             util::logError(
                 (swapchainReturn.error().message() + " " + string_VkResult(swapchainReturn.vk_result())).c_str());
@@ -334,10 +392,13 @@ namespace salf::vk::detail {
         }
         vkb::destroy_swapchain(vulkanContext.swapchain.swapchain);
         vulkanContext.swapchain.swapchain = swapchainReturn.value();
+
+        util::logInfo(util::LogType::HARDWARE, "present mode: {}",
+                      string_VkPresentModeKHR(swapchainReturn.value().present_mode));
         return 0;
     }
 
-    int getQueues(VulkanContext &vulkanContext) {
+    int getQueues(VulkanContext& vulkanContext) {
         auto gq = vulkanContext.device.get_queue(vkb::QueueType::graphics);
         if (!gq.has_value()) {
             std::cout << "failed to get graphics queue: " << gq.error().message() << "\n";
@@ -354,13 +415,13 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int createPipelines(VulkanContext &vulkanContext) {
+    int createPipelines(VulkanContext& vulkanContext) {
         return createGraphicsPipeline2D(vulkanContext, GraphicsPipeline::TOP2D, true);
-        return 0;//TODO: actually make the pipelines
+        return 0; //TODO: actually make the pipelines
     }
 
 
-    int createFrameData(VulkanContext &vulkanContext) {
+    int createFrameData(VulkanContext& vulkanContext) {
         VkCommandPoolCreateInfo pool_info = {};
         pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         pool_info.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT | VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -373,7 +434,7 @@ namespace salf::vk::detail {
         fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
         fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
-        for (auto &frame: vulkanContext.frames) {
+        for (auto& frame : vulkanContext.frames) {
             if (vkCreateCommandPool(vulkanContext.device, &pool_info, nullptr, &frame.commandPool) != VK_SUCCESS) {
                 util::logError("command pool creation failed");
                 return -1;
@@ -401,8 +462,8 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int createSwapchainImageData(VulkanContext &vulkanContext) {
-        SwapchainContext &swapchainContext = vulkanContext.swapchain;
+    int createSwapchainImageData(VulkanContext& vulkanContext) {
+        SwapchainContext& swapchainContext = vulkanContext.swapchain;
 
         auto images = swapchainContext.swapchain.get_images();
         auto views = swapchainContext.swapchain.get_image_views();
@@ -424,6 +485,86 @@ namespace salf::vk::detail {
                 util::logError("failed to create sync objects");
                 return -1;
             }
+        }
+        return 0;
+    }
+
+    int createElement2DDescriptors(salf::vk::detail::VulkanContext& vulkanContext, VkImageView atlasView) {
+        VkSamplerCreateInfo samplerInfo = {};
+        samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+        samplerInfo.magFilter = VK_FILTER_LINEAR;
+        samplerInfo.minFilter = VK_FILTER_LINEAR;
+        samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.maxLod = 0.0f; // no mips
+        samplerInfo.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
+        if (vkCreateSampler(vulkanContext.device, &samplerInfo, nullptr, &vulkanContext.atlasSampler) != VK_SUCCESS) {
+            salf::util::logError("atlas sampler creation failed");
+            return -1;
+        }
+
+        VkDescriptorPoolSize poolSizes[2] = {};
+        poolSizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        poolSizes[0].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+        poolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        poolSizes[1].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+
+        VkDescriptorPoolCreateInfo poolInfo = {};
+        poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+        poolInfo.maxSets = salf::vk::detail::FRAMES_IN_FLIGHT;
+        poolInfo.poolSizeCount = 2;
+        poolInfo.pPoolSizes = poolSizes;
+        if (vkCreateDescriptorPool(vulkanContext.device, &poolInfo, nullptr, &vulkanContext.element2DDescriptorPool) !=
+            VK_SUCCESS) {
+            salf::util::logError("descriptor pool creation failed");
+            return -1;
+        }
+
+        VkDescriptorSetLayout layouts[salf::vk::detail::FRAMES_IN_FLIGHT];
+        for (auto& l : layouts) l = vulkanContext.element2DSetLayout;
+
+        VkDescriptorSet sets[salf::vk::detail::FRAMES_IN_FLIGHT];
+        VkDescriptorSetAllocateInfo allocInfo = {};
+        allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        allocInfo.descriptorPool = vulkanContext.element2DDescriptorPool;
+        allocInfo.descriptorSetCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+        allocInfo.pSetLayouts = layouts;
+        if (vkAllocateDescriptorSets(vulkanContext.device, &allocInfo, sets) != VK_SUCCESS) {
+            salf::util::logError("descriptor set allocation failed");
+            return -1;
+        }
+
+        VkDescriptorImageInfo imageInfo = {};
+        imageInfo.sampler = vulkanContext.atlasSampler;
+        imageInfo.imageView = atlasView;
+        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+        for (uint32_t i = 0; i < salf::vk::detail::FRAMES_IN_FLIGHT; i++) {
+            vulkanContext.frames[i].element2DSet = sets[i];
+
+            VkDescriptorBufferInfo bufferInfo = {};
+            bufferInfo.buffer = vulkanContext.frames[i].element2DSSBO.buffer;
+            bufferInfo.offset = 0;
+            bufferInfo.range = VK_WHOLE_SIZE;
+
+            VkWriteDescriptorSet writes[2] = {};
+            writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[0].dstSet = sets[i];
+            writes[0].dstBinding = 0;
+            writes[0].descriptorCount = 1;
+            writes[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            writes[0].pBufferInfo = &bufferInfo;
+
+            writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[1].dstSet = sets[i];
+            writes[1].dstBinding = 1;
+            writes[1].descriptorCount = 1;
+            writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[1].pImageInfo = &imageInfo;
+
+            vkUpdateDescriptorSets(vulkanContext.device, 2, writes, 0, nullptr);
         }
         return 0;
     }

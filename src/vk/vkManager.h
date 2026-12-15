@@ -7,6 +7,7 @@
 
 #include <VkBootstrap.h>
 
+#include "vkFont.h"
 #include "vkPipelines.h"
 #include "SDL3/SDL_video.h"
 
@@ -102,6 +103,10 @@ namespace salf::vk::detail {
         float element2DSDFSpread;
         VkDescriptorPool element2DDescriptorPool = VK_NULL_HANDLE;
         VkSampler atlasSampler = VK_NULL_HANDLE;
+
+        FontAtlas font;
+        AllocatedImage atlasImage;
+        std::vector<Element2D> elements;
     };
 
     inline VkPipeline getGraphicsPipeline(VulkanContext *vulkanContext, GraphicsPipeline graphicsPipeline) {
