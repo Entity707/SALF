@@ -75,10 +75,6 @@ install(EXPORT lfreist-hwinfoTargets
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/hwinfo
 )
 
-if(BUILD_EXAMPLES OR BUILD_TESTING)
-    add_subdirectory(examples)
-endif()
-
 if(BUILD_TESTING)
     include(CTest)
     add_subdirectory(test)
