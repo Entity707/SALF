@@ -38,15 +38,14 @@ void RenderThread::loop() {
         int64_t currentTime = salf::thread::detail::getTime();
         if (currentTime >= targetTime || interval == 0) {
             int64_t startTime = currentTime;
+
+            GameCore::getVkManager().render();
             if (interval != 0) {
                 targetTime += interval;
                 if (currentTime > targetTime) {
                     targetTime = currentTime + interval;
                 }
             }
-
-
-            GameCore::getVkManager().render();
 
             threadProfiler.submitFrameData(salf::thread::FrameData{startTime, salf::thread::detail::getTime()});
         }

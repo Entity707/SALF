@@ -388,8 +388,8 @@ namespace salf::vk::detail {
                                                 }).set_old_swapchain(vulkanContext.swapchain.swapchain).
                                                 set_desired_min_image_count(4).
                                                 set_desired_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR).
-                                                add_fallback_present_mode(VK_PRESENT_MODE_FIFO_LATEST_READY_KHR).
                                                 add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR).
+                                                add_fallback_present_mode(VK_PRESENT_MODE_FIFO_LATEST_READY_KHR).
                                                 add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR).build();
         if (!swapchainReturn) {
             util::logError(

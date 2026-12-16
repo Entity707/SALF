@@ -3,10 +3,9 @@
 #include "util/log.h"
 
 namespace {
-    double toPerSecond(double duration, double targetRate) {
+    double toPerSecond(double duration) {
         if (duration <= 0) return 0;
-        double perSecondRate = 1000000000.0 / duration;
-        return targetRate > 0 ? std::min<double>(targetRate, perSecondRate) : perSecondRate;
+        return 1000000000.0 / duration;
     }
 
     double percentOf(double valueMs, double budgetMs) {
@@ -157,8 +156,7 @@ salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series,
     if (recentCount > 0) average /= recentCount;
 
     int64_t span = recentCount > 1 ? series.ends[entryCount - 1] - series.ends[from] : 0;
-    double rate = span > 0 ? ((recentCount - 1) * 1000000000.0) / span : toPerSecond(average, targetRate);
-    double metric = targetRate > 0 ? std::min<double>(targetRate, rate) : rate;
+    double metric = span > 0 ? ((recentCount - 1) * 1000000000.0) / span : toPerSecond(average);
 
     double averageMs = average / 1000000.0;
     double low1PercentMs = tail.low1Percent / 1000000.0;
@@ -170,10 +168,10 @@ salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series,
 
     return salf::thread::Metric{
         metric,
-        toPerSecond(tail.low1Percent, targetRate),
-        toPerSecond(tail.low01Percent, targetRate),
-        toPerSecond(tail.percentile95, targetRate),
-        toPerSecond(tail.percentile99, targetRate),
+        toPerSecond(tail.low1Percent),
+        toPerSecond(tail.low01Percent),
+        toPerSecond(tail.percentile95),
+        toPerSecond(tail.percentile99),
         averageMs, low1PercentMs, low01PercentMs, percentile95Ms, percentile99Ms,
         percentOf(averageMs, budgetMs),
         percentOf(low1PercentMs, budgetMs),
