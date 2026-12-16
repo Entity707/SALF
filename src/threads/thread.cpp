@@ -113,20 +113,26 @@ namespace salf::thread::detail {
 
     void spinWait(int64_t end) noexcept {
         constexpr int64_t maxHold = 10000000;
-        constexpr int64_t spinMargin = 2000000;
+        constexpr int64_t minMargin = 1000000;
+        constexpr int64_t maxMargin = 5000000;
+        thread_local int64_t margin = 2000000;
+        thread_local int64_t peakLate = 0;
 
         int64_t start = getTime();
         if (start >= end) return;
 
-        int64_t sleepTarget = end - spinMargin;
+        int64_t sleepTarget = end - margin;
         if (supportsHighResTimer() && start < sleepTarget) {
             int64_t sleepDuration = std::min(sleepTarget - start, maxHold);
             highResShortSleep(sleepDuration);
+
+            const int64_t late = std::max<int64_t>(getTime() - (start + sleepDuration), 0);
+            peakLate = std::max(late, peakLate - (peakLate >> 8));
+            margin = std::clamp(peakLate * 2 + 100000, minMargin, maxMargin);
             return;
         }
 
         int64_t clampedEnd = std::min(end, start + maxHold);
-
         while (getTime() < clampedEnd) {
             CPU_PAUSE();
         }

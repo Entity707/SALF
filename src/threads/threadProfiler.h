@@ -136,6 +136,11 @@ namespace salf::thread {
                 }
                 return index;
             }
+
+            void clear() {
+                ends.clear();
+                for (auto& channelValues : values) channelValues.clear();
+            }
         };
     }
 }
@@ -164,6 +169,8 @@ public:
     void submitTickData(const salf::thread::TickRateData& tickData);
 
     void submitPollData(const salf::thread::PollRateData& pollData);
+
+    void clearHistory();
 
 private:
     moodycamel::ConcurrentQueue<salf::thread::FrameRateData> frameQueue; //TODO: figure out if i can use a spsc
@@ -210,6 +217,7 @@ private:
     void logMetricsIfDue();
     void calculate();
     void drainQueues();
+    void clearHistoryNow();
     salf::thread::Metric metric(salf::thread::detail::Series series, int channel, int from, double targetRate,
                                 salf::thread::detail::Tail tail);
     salf::thread::SubMetric subMetric(int channel, int from, salf::thread::detail::Tail tail);

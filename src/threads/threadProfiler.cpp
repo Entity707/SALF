@@ -350,6 +350,50 @@ salf::thread::detail::Tail ThreadProfiler::computeTail(std::vector<int64_t>& val
     };
 }
 
+void ThreadProfiler::clearHistoryNow() {
+    salf::thread::FrameRateData frameData{};
+    while (frameQueue.try_dequeue(frameData)) {}
+    salf::thread::TickRateData tickData{};
+    while (tickQueue.try_dequeue(tickData)) {}
+    salf::thread::PollRateData pollData{};
+    while (pollQueue.try_dequeue(pollData)) {}
+
+    frames.clear();
+    ticks.clear();
+    polls.clear();
+
+    hasPrevFrame = false;
+    hasPrevTick = false;
+    hasPrevPoll = false;
+    latestTime = -1;
+
+    frameTail = salf::thread::detail::EMPTY_TAIL;
+    frameWorkTail = salf::thread::detail::EMPTY_TAIL;
+    pollTail = salf::thread::detail::EMPTY_TAIL;
+    pollWorkTail = salf::thread::detail::EMPTY_TAIL;
+    tickTails.fill(salf::thread::detail::EMPTY_TAIL);
+    hasTails = false;
+    lastTailRefresh = 0;
+
+    for (auto& samples : frameStageSamples) samples.clear();
+    for (auto& samples : pollStageSamples) samples.clear();
+    frameSpikeCount = 0;
+    frameSevereSpikeCount = 0;
+    worstFrame = 0;
+    pollSpikeCount = 0;
+    pollSevereSpikeCount = 0;
+    worstPoll = 0;
+    workEma = 0;
+
+    metrics = {};
+    lastLog = salf::thread::detail::getTime();
+}
+
+void ThreadProfiler::clearHistory() {
+    executor.async([this]() {
+        clearHistoryNow();
+    });
+}
 
 void ThreadProfiler::shutdown() {
     running = false;
