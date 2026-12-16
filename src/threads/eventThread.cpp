@@ -12,8 +12,9 @@ void EventThread::loop() {
         if (currentTime >= targetTime) {
             eventHandler.poll();
             targetTime += interval;
-            if (currentTime > targetTime) {
-                targetTime = currentTime + interval;
+            int64_t time = salf::thread::detail::getTime();
+            if (time > targetTime+interval) {
+                targetTime = time + interval;
             }
         }
 

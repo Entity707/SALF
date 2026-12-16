@@ -16,14 +16,14 @@ void LogicThread::loop() {
         int64_t currentTime = salf::thread::detail::getTime();
         if (currentTime >= targetTime) {
             int64_t startTime = currentTime;
-            targetTime += interval;
-            if (currentTime > targetTime) {
-                targetTime = currentTime + interval;
-            }
 
             eventHandler.tick();
             //TODO: logic
-
+            targetTime += interval;
+            int64_t time = salf::thread::detail::getTime();
+            if (time > targetTime + interval) {
+                targetTime = time + interval;
+            }
             ThreadProfiler::getInstance().submitTickData(salf::thread::TickData{
                 startTime, salf::thread::detail::getTime()
             });

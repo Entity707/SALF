@@ -65,11 +65,36 @@ void ThreadProfiler::logMetricsIfDue() {
         salf::thread::Metrics snapshot = metrics;
         logMetric("Frame", "FPS", snapshot.frame);
         logMetric("Tick", "TPS", snapshot.tick);
+        logStagesAndReset();
         // logSubMetric("Physics", snapshot.physics());
         // logSubMetric("Spatial partition", snapshot.spatialPartition());
         // logSubMetric("Entity", snapshot.entity());
         // logSubMetric("Input", snapshot.input());
     }
+}
+
+void ThreadProfiler::logStagesAndReset() {
+    for (int i = 0; i < salf::thread::detail::STAGE_COUNT; i++) {
+        auto& samples = stageSamples[i];
+        if (samples.empty()) continue;
+        std::sort(samples.begin(), samples.end());
+        if (samples.back() == 0) {
+            samples.clear();
+            continue;
+        }
+        double sum = 0;
+        for (int64_t sample : samples) sum += sample;
+        salf::util::logInfo(
+            salf::util::LogType::PERFORMANCE, "{}: avg {:.3f} ms p99 {:.3f} ms max {:.3f} ms",
+            salf::thread::detail::STAGE_NAMES[i], sum / samples.size() / 1e6,
+            samples[static_cast<size_t>(samples.size() * 0.99)] / 1e6, samples.back() / 1e6);
+        samples.clear();
+    }
+    salf::util::logInfo(salf::util::LogType::PERFORMANCE, "Spikes: {} minor, {} severe, worst frame {:.3f} ms",
+                        spikeCount, severeSpikeCount, worstFrame / 1e6);
+    spikeCount = 0;
+    severeSpikeCount = 0;
+    worstFrame = 0;
 }
 
 
@@ -103,9 +128,18 @@ void ThreadProfiler::calculate() {
     frameMetric.metric95 = pacingMetric.metric95;
     frameMetric.metric99 = pacingMetric.metric99;
 
-    salf::thread::Metric tickMetric = metric(ticks, salf::thread::detail::TICK, tickFrom,
-                                             salf::thread::detail::targetTps, tickTails[salf::thread::detail::TICK]);
-
+    salf::thread::Metric tickPacing = metric(ticks, salf::thread::detail::TICK_INTERVAL, tickFrom,
+                                             salf::thread::detail::targetTps,
+                                             tickTails[salf::thread::detail::TICK_INTERVAL]);
+    salf::thread::Metric tickWork = metric(ticks, salf::thread::detail::TICK, tickFrom,
+                                           salf::thread::detail::targetTps,
+                                           tickTails[salf::thread::detail::TICK]);
+    salf::thread::Metric tickMetric = tickWork;
+    tickMetric.metric = tickPacing.metric;
+    tickMetric.metric1 = tickPacing.metric1;
+    tickMetric.metric01 = tickPacing.metric01;
+    tickMetric.metric95 = tickPacing.metric95;
+    tickMetric.metric99 = tickPacing.metric99;
     metrics = {
         frameMetric,
         tickMetric
@@ -119,6 +153,27 @@ void ThreadProfiler::calculate() {
 void ThreadProfiler::drainQueues() {
     salf::thread::FrameData frameData;
     while (frameQueue.try_dequeue(frameData)) {
+        const int64_t stages[salf::thread::detail::STAGE_COUNT] = {
+            frameData.fence, frameData.acquire, frameData.record, frameData.submit, frameData.present,
+            frameData.swapchain
+        };
+        for (int i = 0; i < salf::thread::detail::STAGE_COUNT; i++) {
+            stageSamples[i].push_back(stages[i]);
+        }
+
+        const int64_t work = frameData.frameEnd - frameData.frameStart;
+        worstFrame = std::max(worstFrame, work);
+
+        const bool capped = targetFps > 0;
+        const double ref = capped ? 1000000000.0 / targetFps : workEma;
+        const double minorMult = capped ? 1.0 : 2.0;
+        const double severeMult = capped ? 2.0 : 4.0;
+        if (ref > 0) {
+            if (work > ref * severeMult) severeSpikeCount++;
+            else if (work > ref * minorMult) spikeCount++;
+        }
+        workEma = workEma == 0 ? work : workEma * 0.98 + work * 0.02;
+
         if (hasPrevFrame) {
             frames.ends.push_back(frameData.frameEnd);
             frames.values[0].push_back(frameData.frameStart - prevFrameStart);
@@ -131,12 +186,17 @@ void ThreadProfiler::drainQueues() {
 
     salf::thread::TickData tickData;
     while (tickQueue.try_dequeue(tickData)) {
-        ticks.ends.push_back(tickData.tickEnd);
-        ticks.values[salf::thread::detail::TICK].push_back(tickData.tickEnd - tickData.tickStart);
+        if (hasPrevTick) {
+            ticks.ends.push_back(tickData.tickEnd);
+            ticks.values[salf::thread::detail::TICK].push_back(tickData.tickEnd - tickData.tickStart);
+            ticks.values[salf::thread::detail::TICK_INTERVAL].push_back(tickData.tickStart - prevTickStart);
+        }
         // ticks.values[PHYSICS].add(tickData.physicsTime());
         // ticks.values[SPATIAL_PARTITION].add(tickData.spatialPartitionTime());
         // ticks.values[ENTITY].add(tickData.entityTime());
         // ticks.values[INPUT].add(tickData.inputTime());
+        prevTickStart = tickData.tickStart;
+        hasPrevTick = true;
         latestTime = std::max(latestTime, tickData.tickEnd);
     }
 }

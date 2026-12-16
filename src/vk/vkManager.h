@@ -10,6 +10,7 @@
 #include "vkFont.h"
 #include "vkPipelines.h"
 #include "SDL3/SDL_video.h"
+#include "threads/threadProfiler.h"
 
 namespace salf::vk {
     enum class Pipeline {
@@ -123,7 +124,7 @@ class VkManager {
 public:
     int init();
     void cleanup();
-    void render();
+    void render(salf::thread::FrameData& frameData);
 
 private:
     salf::vk::detail::VulkanContext* vulkanContext;

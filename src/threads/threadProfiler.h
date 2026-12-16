@@ -9,6 +9,12 @@ namespace salf::thread {
     struct FrameData {
         int64_t frameStart;
         int64_t frameEnd;
+        int64_t fence;
+        int64_t acquire;
+        int64_t record;
+        int64_t submit;
+        int64_t present;
+        int64_t swapchain;
     };
 
     struct TickData {
@@ -49,6 +55,11 @@ namespace salf::thread {
     };
 
     namespace detail {
+        constexpr int STAGE_COUNT = 6;
+        constexpr const char* STAGE_NAMES[STAGE_COUNT] = {
+            "fence", "acquire", "record", "submit", "present", "swapchain"
+        };
+
         struct Tail {
             double low1Percent;
             double low01Percent;
@@ -80,7 +91,8 @@ namespace salf::thread {
         constexpr double targetTps = 13.3333;
 
         constexpr int TICK = 0;
-        constexpr int CHANNEL_COUNT = 1;
+        constexpr int TICK_INTERVAL = 1;
+        constexpr int CHANNEL_COUNT = 2;
 
         class Series {
         public :
@@ -151,6 +163,8 @@ private:
     salf::thread::detail::Series ticks = {};
     int64_t prevFrameStart = 0;
     bool hasPrevFrame = false;
+    int64_t prevTickStart = 0;
+    bool hasPrevTick = false;
     int64_t latestTime = -1;
     salf::thread::detail::Tail frameTail = salf::thread::detail::EMPTY_TAIL;
     salf::thread::detail::Tail frameWorkTail = salf::thread::detail::EMPTY_TAIL;
@@ -158,7 +172,14 @@ private:
     int64_t lastTailRefresh = 0;
     bool hasTails = false;
     std::vector<int64_t> sortBuffer{};
+    std::array<std::vector<int64_t>, salf::thread::detail::STAGE_COUNT> stageSamples;
+    int64_t spikeCount = 0;
+    int64_t severeSpikeCount = 0;
+    int64_t worstFrame = 0;
+    double workEma = 0;
+
     std::atomic_bool running{true};
+    void logStagesAndReset();
     void scheduleCalculationIfDue();
     void calculateMetrics();
     void logMetricsIfDue();

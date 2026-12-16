@@ -7,6 +7,7 @@
 #include "vkManager.h"
 #include "../util/log.h"
 #include "threads/thread.h"
+#include "threads/threadProfiler.h"
 
 namespace {
     constexpr float uiHeight = 1080.0f;
@@ -111,27 +112,34 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int recreateSwapchain(VulkanContext& vulkanContext) {
+    int recreateSwapchain(VulkanContext& vulkanContext, thread::FrameData& frameData) {
+        auto time = thread::detail::getTime();
         vkDeviceWaitIdle(vulkanContext.device);
         for (auto& image : vulkanContext.swapchain.images) {
             vkDestroyImageView(vulkanContext.device, image.imageView, nullptr);
             vkDestroySemaphore(vulkanContext.device, image.renderFinishedSemaphore, nullptr);
         }
-        if (createSwapchain(vulkanContext) != 0) return -1;
-        return createSwapchainImageData(vulkanContext);
+        vulkanContext.swapchain.images.clear();
+
+        int result = createSwapchain(vulkanContext);
+        if (result == 0) result = createSwapchainImageData(vulkanContext);
+
+        frameData.swapchain = thread::detail::getTime()-time;
+        return result;
     }
 
-    int drawFrame(VulkanContext& vulkanContext) {
+    int drawFrame(VulkanContext& vulkanContext, thread::FrameData& frameData) {
         FrameData& frame = vulkanContext.frames[vulkanContext.frameNumber % FRAMES_IN_FLIGHT];
         auto t0 = thread::detail::getTime();
         vkWaitForFences(vulkanContext.device, 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX);
-
         auto t1 = thread::detail::getTime();
+        frameData.fence = t1 - t0;
         uint32_t imageIndex = 0;
         VkResult result = vkAcquireNextImageKHR(vulkanContext.device, vulkanContext.swapchain.swapchain, UINT64_MAX,
                                                 frame.imageAvailableSemaphore, VK_NULL_HANDLE, &imageIndex);
         auto t2 = thread::detail::getTime();
-        if (result == VK_ERROR_OUT_OF_DATE_KHR) return recreateSwapchain(vulkanContext);
+        frameData.acquire = t2 - t1;
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) return recreateSwapchain(vulkanContext, frameData);
         if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) return -1;
         vkResetFences(vulkanContext.device, 1, &frame.inFlightFence);
 
@@ -165,8 +173,10 @@ namespace salf::vk::detail {
         submitInfo.signalSemaphoreInfoCount = 1;
         submitInfo.pSignalSemaphoreInfos = &signalInfo;
         auto t3 = thread::detail::getTime();
+        frameData.record = t3 - t2;
         if (vkQueueSubmit2(vulkanContext.graphicsQueue, 1, &submitInfo, frame.inFlightFence) != VK_SUCCESS) return -1;
         auto t4 = thread::detail::getTime();
+        frameData.submit = t4 - t3;
         VkSwapchainKHR swapchainHandle = vulkanContext.swapchain.swapchain;
         VkPresentInfoKHR presentInfo{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
         presentInfo.waitSemaphoreCount = 1;
@@ -176,15 +186,11 @@ namespace salf::vk::detail {
         presentInfo.pImageIndices = &imageIndex;
         result = vkQueuePresentKHR(vulkanContext.presentQueue, &presentInfo);
         auto t5 = thread::detail::getTime();
-        if (t5 - t0 > 1000000) {
-            std::cout << "SPIKE (ms): fence =" << (t1 - t0) / 1e6
-                << " aquire =" << (t2 - t1) / 1e6
-                << " fence reset =" << (t3 - t2) / 1e6
-                << " submit =" << (t4 - t3) / 1e6
-                << " present =" << (t5 - t4) / 1e6 << std::endl;
-        }
+
+        frameData.present = t5 - t4;
+
         vulkanContext.frameNumber++;
-        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) return recreateSwapchain(vulkanContext);
+        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) return recreateSwapchain(vulkanContext, frameData);
         return result == VK_SUCCESS ? 0 : -1;
     }
 }

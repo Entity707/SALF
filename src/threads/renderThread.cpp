@@ -23,11 +23,11 @@ void RenderThread::loop() {
     // int64_t interval = 4166667;
     // threadProfiler.setTargetFps(240);
 
-    // int64_t interval = 8333333;
-    // threadProfiler.setTargetFps(120);
+    int64_t interval = 8333333;
+    threadProfiler.setTargetFps(120);
 
-    int64_t interval = 16666667;
-    threadProfiler.setTargetFps(60); //on macs 60 makes frame timing much more consistent
+    // int64_t interval = 16666667;
+    // threadProfiler.setTargetFps(60); //on macs 60 makes frame timing much more consistent
 
     // int64_t interval = 33333333;
     // threadProfiler.setTargetFps(30);
@@ -37,17 +37,20 @@ void RenderThread::loop() {
     while (running) {
         int64_t currentTime = salf::thread::detail::getTime();
         if (currentTime >= targetTime || interval == 0) {
-            int64_t startTime = currentTime;
 
-            GameCore::getVkManager().render();
+            int64_t startTime = currentTime;
+            salf::thread::FrameData frameData{};
+            frameData.frameStart = startTime;
+            GameCore::getVkManager().render(frameData);
             if (interval != 0) {
                 targetTime += interval;
-                if (currentTime > targetTime) {
-                    targetTime = currentTime + interval;
+                int64_t time = salf::thread::detail::getTime();
+                if (time > targetTime+interval) {
+                    targetTime = time + interval;
                 }
             }
-
-            threadProfiler.submitFrameData(salf::thread::FrameData{startTime, salf::thread::detail::getTime()});
+            frameData.frameEnd = salf::thread::detail::getTime();
+            threadProfiler.submitFrameData(frameData);
         }
         if (interval != 0) {
             salf::thread::detail::spinWait(targetTime);
