@@ -152,8 +152,8 @@ add_executable(SALF
         src/vk/vkPipelines.h
         src/input/eventHandler.cpp
         src/input/eventHandler.h
-        src/threads/eventThread.cpp
-        src/threads/eventThread.h
+        src/threads/pollThread.cpp
+        src/threads/pollThread.h
         src/threads/renderThread.cpp
         src/threads/renderThread.h
         src/threads/logicThread.cpp

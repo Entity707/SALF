@@ -1,5 +1,5 @@
 #pragma once
-#include "threads/eventThread.h"
+#include "threads/pollThread.h"
 #include "threads/logicThread.h"
 #include "threads/renderThread.h"
 #include "vk/vkManager.h"
@@ -13,7 +13,7 @@ public:
     }
 
 private:
-    EventThread eventThread;
+    PollThread eventThread;
     RenderThread renderThread;
     LogicThread logicThread;
     static VkManager vkManager;

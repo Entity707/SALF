@@ -24,8 +24,8 @@ void LogicThread::loop() {
             if (time > targetTime + interval) {
                 targetTime = time + interval;
             }
-            ThreadProfiler::getInstance().submitTickData(salf::thread::TickData{
-                startTime, salf::thread::detail::getTime()
+            ThreadProfiler::getInstance().submitTickData(salf::thread::TickRateData{
+                startTime, time
             });
         }
 

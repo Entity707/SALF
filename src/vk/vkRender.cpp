@@ -112,7 +112,7 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int recreateSwapchain(VulkanContext& vulkanContext, thread::FrameData& frameData) {
+    int recreateSwapchain(VulkanContext& vulkanContext, thread::FrameRateData& frameData) {
         auto time = thread::detail::getTime();
         vkDeviceWaitIdle(vulkanContext.device);
         for (auto& image : vulkanContext.swapchain.images) {
@@ -128,7 +128,7 @@ namespace salf::vk::detail {
         return result;
     }
 
-    int drawFrame(VulkanContext& vulkanContext, thread::FrameData& frameData) {
+    int drawFrame(VulkanContext& vulkanContext, thread::FrameRateData& frameData) {
         FrameData& frame = vulkanContext.frames[vulkanContext.frameNumber % FRAMES_IN_FLIGHT];
         auto t0 = thread::detail::getTime();
         vkWaitForFences(vulkanContext.device, 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX);

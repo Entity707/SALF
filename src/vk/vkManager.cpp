@@ -49,18 +49,18 @@ int VkManager::init() {
 
 
     salf::vk::Element2D rect{};
-    rect.pos[0] = 100;
-    rect.pos[1] = 100;
-    rect.size[0] = 300;
-    rect.size[1] = 120;
-    rect.color = 0x2060C0FF;
-    rect.borderColor = 0xFFFFFFFF;
-    rect.borderWidth = 4;
+    rect.pos[0] = 1;
+    rect.pos[1] = 0;
+    rect.size[0] = 1920;
+    rect.size[1] = 1080;
+    rect.color = 0x202020FF;
+    rect.borderColor = 0x202020FF;
+    rect.borderWidth = 0;
     vulkanContext->elements.push_back(rect);
     return 0;
 }
 
-void VkManager::render(salf::thread::FrameData& frameData) {
+void VkManager::render(salf::thread::FrameRateData& frameData) {
     salf::vk::detail::drawFrame(*vulkanContext, frameData);
 }
 

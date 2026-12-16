@@ -124,7 +124,7 @@ class VkManager {
 public:
     int init();
     void cleanup();
-    void render(salf::thread::FrameData& frameData);
+    void render(salf::thread::FrameRateData& frameData);
 
 private:
     salf::vk::detail::VulkanContext* vulkanContext;

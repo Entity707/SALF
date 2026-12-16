@@ -3,7 +3,7 @@
 
 #include "thread.h"
 
-class EventThread : public Thread {
+class PollThread : public Thread {
 public:
     void startThread() override {
         loop();
