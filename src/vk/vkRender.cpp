@@ -125,6 +125,7 @@ namespace salf::vk::detail {
         if (result == 0) result = createSwapchainImageData(vulkanContext);
 
         frameData.swapchain = thread::detail::getTime()-time;
+        ThreadProfiler::getInstance().clearHistory();
         return result;
     }
 
