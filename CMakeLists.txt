@@ -179,6 +179,7 @@ add_executable(SALF MACOSX_BUNDLE
         src/vk/vkFont.h
         src/threads/uiThread.cpp
         src/threads/uiThread.h
+        src/threads/tripleBuffer.h
 )
 
 add_executable(generateSinCache

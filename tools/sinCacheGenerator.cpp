@@ -5,7 +5,7 @@
 
 int main() {
     constexpr int32_t SHIFT = 8;
-    constexpr int32_t SCALE = 1 << SHIFT;          // 256
+    constexpr int32_t SCALE = 1 << SHIFT; // 256
     constexpr int SIN_TABLE_BITS = 10;
     constexpr int SIN_TABLE_SIZE = 1 << SIN_TABLE_BITS; // 1024
 
