@@ -124,8 +124,8 @@ namespace salf::vk::detail {
         int result = createSwapchain(vulkanContext);
         if (result == 0) result = createSwapchainImageData(vulkanContext);
 
-        frameData.swapchain = thread::detail::getTime()-time;
-        ThreadProfiler::getInstance().clearHistory();
+        frameData.swapchain = thread::detail::getTime() - time;
+        thread::ThreadProfiler::getInstance().clearHistory();
         return result;
     }
 
@@ -191,7 +191,9 @@ namespace salf::vk::detail {
         frameData.present = t5 - t4;
 
         vulkanContext.frameNumber++;
-        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) return recreateSwapchain(vulkanContext, frameData);
+        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+            return recreateSwapchain(
+                vulkanContext, frameData);
         return result == VK_SUCCESS ? 0 : -1;
     }
 }

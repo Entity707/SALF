@@ -8,8 +8,8 @@
 #include "../util/log.h"
 #include "quill/Logger.h"
 
-int VkManager::init() {
-    vulkanContext = new salf::vk::detail::VulkanContext();
+int salf::vk::VkManager::init() {
+    vulkanContext = new detail::VulkanContext();
     if (0 != salf::vk::detail::deviceInit(*vulkanContext)) {
         vkInitFailed("device init failed");
         return -1;
@@ -48,7 +48,7 @@ int VkManager::init() {
     }
 
 
-    salf::vk::Element2D rect{};
+    Element2D rect{};
     rect.pos[0] = 1;
     rect.pos[1] = 0;
     rect.size[0] = 1920;
@@ -60,14 +60,14 @@ int VkManager::init() {
     return 0;
 }
 
-void VkManager::render(salf::thread::FrameRateData& frameData) {
+void salf::vk::VkManager::render(thread::FrameRateData& frameData) {
     salf::vk::detail::drawFrame(*vulkanContext, frameData);
 }
 
-void VkManager::vkInitFailed(char const* message) {
-    salf::util::logError(message);
+void salf::vk::VkManager::vkInitFailed(char const* message) {
+    util::logError(message);
 }
 
-void VkManager::cleanup() {
-    salf::vk::detail::cleanup(*vulkanContext);
+void salf::vk::VkManager::cleanup() {
+    detail::cleanup(*vulkanContext);
 }

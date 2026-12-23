@@ -1,0 +1,25 @@
+#include "uiThread.h"
+
+#include "threadProfiler.h"
+#include "input/eventHandler.h"
+#include "SDL3/SDL_thread.h"
+
+void salf::thread::UIThread::loop() {
+    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
+    int64_t interval = 8333333;
+    int64_t targetTime = detail::getTime() + interval;
+    auto& threadProfiler = ThreadProfiler::getInstance();
+    while (running) {
+        int64_t currentTime = detail::getTime();
+        if (currentTime >= targetTime) {
+            //TODO: DO UI STUFF
+            targetTime += interval;
+            int64_t time = detail::getTime();
+            if (time > targetTime + interval) {
+                targetTime = time + interval;
+            }
+            //TODO: submit data to profiler
+        }
+        detail::spinWait(targetTime);
+    }
+}

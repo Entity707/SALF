@@ -2,20 +2,40 @@
 #include "threads/pollThread.h"
 #include "threads/logicThread.h"
 #include "threads/renderThread.h"
+#include "threads/uiThread.h"
 #include "vk/vkManager.h"
 
-class GameCore {
-public:
-    int startGame();
+namespace salf {
+    class GameCore {
+    public:
+        int startGame();
 
-    static VkManager& getVkManager() {
-        return vkManager;
-    }
+        static vk::VkManager& getVkManager() {
+            return vkManager;
+        }
 
-private:
-    PollThread eventThread;
-    RenderThread renderThread;
-    LogicThread logicThread;
-    static VkManager vkManager;
-    bool running = true;
-};
+        thread::Thread* getPollThread() {
+            return &pollThread;
+        }
+
+        thread::Thread* getRenderThread() {
+            return &renderThread;
+        }
+
+        thread::Thread* getLogicThread() {
+            return &logicThread;
+        }
+
+        thread::Thread* getUIThread() {
+            return &uiThread;
+        }
+
+    private:
+        thread::PollThread pollThread;
+        thread::RenderThread renderThread;
+        thread::LogicThread logicThread;
+        thread::UIThread uiThread;
+        static vk::VkManager vkManager;
+        bool running = true;
+    };
+}

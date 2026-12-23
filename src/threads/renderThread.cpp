@@ -2,14 +2,14 @@
 
 #include <iostream>
 
-#include "gameCore.h"
 #include "threadAffinity.h"
 #include "threadProfiler.h"
 #include "SDL3/SDL_thread.h"
+#include "gameCore.h"
 
 
-void RenderThread::loop() {
-    salf::thread::reservePCore();
+void salf::thread::RenderThread::loop() {
+    reservePCore();
     SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
 
     ThreadProfiler& threadProfiler = ThreadProfiler::getInstance();
@@ -32,20 +32,19 @@ void RenderThread::loop() {
     // int64_t interval = 33333333;
     // threadProfiler.setTargetFps(30);
 
-    int64_t targetTime = salf::thread::detail::getTime() + interval;
+    int64_t targetTime = detail::getTime() + interval;
 
     while (running) {
-        int64_t currentTime = salf::thread::detail::getTime();
+        int64_t currentTime = detail::getTime();
         if (currentTime >= targetTime || interval == 0) {
-
             int64_t startTime = currentTime;
-            salf::thread::FrameRateData frameData{};
+            FrameRateData frameData{};
             frameData.frameStart = startTime;
             GameCore::getVkManager().render(frameData);
-            int64_t time = salf::thread::detail::getTime();
+            int64_t time = detail::getTime();
             if (interval != 0) {
                 targetTime += interval;
-                if (time > targetTime+interval) {
+                if (time > targetTime + interval) {
                     targetTime = time + interval;
                 }
             }
@@ -53,7 +52,7 @@ void RenderThread::loop() {
             threadProfiler.submitFrameData(frameData);
         }
         if (interval != 0) {
-            salf::thread::detail::spinWait(targetTime);
+            detail::spinWait(targetTime);
         }
     }
 }

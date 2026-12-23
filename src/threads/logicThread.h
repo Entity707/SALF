@@ -1,11 +1,13 @@
 #pragma once
 #include "thread.h"
+class GameCore;
 
+namespace salf::thread {
+    class LogicThread : public Thread {
+    public:
+        LogicThread() : Thread(CorePreference::PCore) {}
 
-class LogicThread : public Thread {
-public:
-    LogicThread() : Thread(salf::thread::CorePreference::PCore) {}
-
-private:
-    void loop() override;
-};
+    private:
+        void loop() override;
+    };
+}

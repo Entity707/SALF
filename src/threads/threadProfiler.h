@@ -143,84 +143,84 @@ namespace salf::thread {
             }
         };
     }
+
+    class ThreadProfiler {
+    public:
+        ThreadProfiler() {
+            lastLog = detail::getTime();
+            lastSchedule.store(lastLog, std::memory_order_relaxed);
+            tickTails.fill(detail::EMPTY_TAIL);
+            frames.values.resize(2);
+            ticks.values.resize(detail::TICK_CHANNEL_COUNT);
+            polls.values.resize(2);
+        }
+
+        void shutdown();
+
+        static ThreadProfiler& getInstance();
+
+        void setTargetFps(double fps);
+
+        Metrics getMetrics();
+
+        void submitFrameData(const FrameRateData& frameData);
+
+        void submitTickData(const TickRateData& tickData);
+
+        void submitPollData(const PollRateData& pollData);
+
+        void clearHistory();
+
+    private:
+        moodycamel::ConcurrentQueue<FrameRateData> frameQueue; //TODO: figure out if i can use a spsc
+        moodycamel::ConcurrentQueue<TickRateData> tickQueue;
+        moodycamel::ConcurrentQueue<PollRateData> pollQueue;
+        double targetFps = 0;
+        int64_t lastLog = 0;
+        std::atomic_int64_t lastSchedule{0};
+        Metrics metrics = {};
+        detail::Series frames = {};
+        detail::Series ticks = {};
+        detail::Series polls = {};
+        int64_t prevFrameStart = 0;
+        bool hasPrevFrame = false;
+        int64_t prevTickStart = 0;
+        bool hasPrevTick = false;
+        int64_t prevPollStart = 0;
+        bool hasPrevPoll = false;
+        int64_t latestTime = -1;
+
+        detail::Tail frameTail = detail::EMPTY_TAIL;
+        detail::Tail frameWorkTail = detail::EMPTY_TAIL;
+        detail::Tail pollTail = detail::EMPTY_TAIL;
+        detail::Tail pollWorkTail = detail::EMPTY_TAIL;
+        std::array<detail::Tail, detail::TICK_CHANNEL_COUNT> tickTails = {};
+        int64_t lastTailRefresh = 0;
+        bool hasTails = false;
+        std::vector<int64_t> sortBuffer{};
+        std::array<std::vector<int64_t>, detail::FRAME_STAGE_COUNT> frameStageSamples;
+        int64_t frameSpikeCount = 0;
+        int64_t frameSevereSpikeCount = 0;
+        int64_t worstFrame = 0;
+        double workEma = 0;
+
+        std::array<std::vector<int64_t>, detail::POLL_STAGE_COUNT> pollStageSamples;
+        int64_t pollSpikeCount = 0;
+        int64_t pollSevereSpikeCount = 0;
+        int64_t worstPoll = 0;
+
+        std::atomic_bool running{true};
+        void logStagesAndReset();
+        void scheduleCalculationIfDue();
+        void calculateMetrics();
+        void logMetricsIfDue();
+        void calculate();
+        void drainQueues();
+        void clearHistoryNow();
+        Metric metric(detail::Series series, int channel, int from, double targetRate,
+                                    detail::Tail tail);
+        SubMetric subMetric(int channel, int from, detail::Tail tail);
+        detail::Tail computeTail(std::vector<int64_t>& values);
+        tf::Executor executor{1};
+    };
 }
-
-class ThreadProfiler {
-public:
-    ThreadProfiler() {
-        lastLog = salf::thread::detail::getTime();
-        lastSchedule.store(lastLog, std::memory_order_relaxed);
-        tickTails.fill(salf::thread::detail::EMPTY_TAIL);
-        frames.values.resize(2);
-        ticks.values.resize(salf::thread::detail::TICK_CHANNEL_COUNT);
-        polls.values.resize(2);
-    }
-
-    void shutdown();
-
-    static ThreadProfiler& getInstance();
-
-    void setTargetFps(double fps);
-
-    salf::thread::Metrics getMetrics();
-
-    void submitFrameData(const salf::thread::FrameRateData& frameData);
-
-    void submitTickData(const salf::thread::TickRateData& tickData);
-
-    void submitPollData(const salf::thread::PollRateData& pollData);
-
-    void clearHistory();
-
-private:
-    moodycamel::ConcurrentQueue<salf::thread::FrameRateData> frameQueue; //TODO: figure out if i can use a spsc
-    moodycamel::ConcurrentQueue<salf::thread::TickRateData> tickQueue;
-    moodycamel::ConcurrentQueue<salf::thread::PollRateData> pollQueue;
-    double targetFps = 0;
-    int64_t lastLog = 0;
-    std::atomic_int64_t lastSchedule{0};
-    salf::thread::Metrics metrics = {};
-    salf::thread::detail::Series frames = {};
-    salf::thread::detail::Series ticks = {};
-    salf::thread::detail::Series polls = {};
-    int64_t prevFrameStart = 0;
-    bool hasPrevFrame = false;
-    int64_t prevTickStart = 0;
-    bool hasPrevTick = false;
-    int64_t prevPollStart = 0;
-    bool hasPrevPoll = false;
-    int64_t latestTime = -1;
-
-    salf::thread::detail::Tail frameTail = salf::thread::detail::EMPTY_TAIL;
-    salf::thread::detail::Tail frameWorkTail = salf::thread::detail::EMPTY_TAIL;
-    salf::thread::detail::Tail pollTail = salf::thread::detail::EMPTY_TAIL;
-    salf::thread::detail::Tail pollWorkTail = salf::thread::detail::EMPTY_TAIL;
-    std::array<salf::thread::detail::Tail, salf::thread::detail::TICK_CHANNEL_COUNT> tickTails = {};
-    int64_t lastTailRefresh = 0;
-    bool hasTails = false;
-    std::vector<int64_t> sortBuffer{};
-    std::array<std::vector<int64_t>, salf::thread::detail::FRAME_STAGE_COUNT> frameStageSamples;
-    int64_t frameSpikeCount = 0;
-    int64_t frameSevereSpikeCount = 0;
-    int64_t worstFrame = 0;
-    double workEma = 0;
-
-    std::array<std::vector<int64_t>, salf::thread::detail::POLL_STAGE_COUNT> pollStageSamples;
-    int64_t pollSpikeCount = 0;
-    int64_t pollSevereSpikeCount = 0;
-    int64_t worstPoll = 0;
-
-    std::atomic_bool running{true};
-    void logStagesAndReset();
-    void scheduleCalculationIfDue();
-    void calculateMetrics();
-    void logMetricsIfDue();
-    void calculate();
-    void drainQueues();
-    void clearHistoryNow();
-    salf::thread::Metric metric(salf::thread::detail::Series series, int channel, int from, double targetRate,
-                                salf::thread::detail::Tail tail);
-    salf::thread::SubMetric subMetric(int channel, int from, salf::thread::detail::Tail tail);
-    salf::thread::detail::Tail computeTail(std::vector<int64_t>& values);
-    tf::Executor executor{1};
-};

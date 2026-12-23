@@ -9,7 +9,7 @@ int main() {
     SetEnvironmentVariableA("VK_LOADER_LAYERS_ALLOW", "*steam*,*nvidia*,*NV_present*,*amd*,*intel*,*mesa*");
 #endif
     salf::util::initLoggers();
-    auto* gameCore = new GameCore();
+    auto* gameCore = new salf::GameCore();
     gameCore->startGame();
     return 0;
 }

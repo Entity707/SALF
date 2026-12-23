@@ -6,6 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Vulkan REQUIRED)
 find_package(Vulkan REQUIRED COMPONENTS shaderc_combined)
+message(STATUS "Vulkan_LIBRARY = ${Vulkan_LIBRARY}")
+message(STATUS "ENV{VULKAN_SDK} = $ENV{VULKAN_SDK}")
 
 set(ABSL_PROPAGATE_CXX_STD ON CACHE BOOL "" FORCE)
 set(ABSL_BUILD_TESTING OFF CACHE BOOL "" FORCE)
@@ -76,7 +78,7 @@ set(VMA_BUILD_DOCUMENTATION OFF CACHE BOOL "" FORCE)
 set(VMA_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/VulkanMemoryAllocator EXCLUDE_FROM_ALL)
 
-if(WIN32)
+if (WIN32)
     set(HWLOC_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
     set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
     set(HWLOC_WITH_LIBXML2 OFF CACHE BOOL "" FORCE)
@@ -85,40 +87,45 @@ if(WIN32)
 
     add_subdirectory(external/hwloc/contrib/windows-cmake EXCLUDE_FROM_ALL)
 
-    if(TARGET libhwloc AND NOT TARGET hwloc)
+    if (TARGET libhwloc AND NOT TARGET hwloc)
         add_library(hwloc ALIAS libhwloc)
-    endif()
-else()
+    endif ()
+else ()
     include(ExternalProject)
     set(HWLOC_PREFIX "${CMAKE_CURRENT_BINARY_DIR}/hwloc-build")
     set(HWLOC_INSTALL_DIR "${HWLOC_PREFIX}/install")
-    set(HWLOC_INCLUDE_DIR "${HWLOC_INSTALL_DIR}/include")
-    set(HWLOC_LIBRARY "${HWLOC_INSTALL_DIR}/lib/libhwloc.a")
+    set(HWLOC_BUILD_DIR "${HWLOC_PREFIX}/src/hwloc_external-build")
+    set(HWLOC_LIBRARY "${HWLOC_BUILD_DIR}/hwloc/.libs/libhwloc_embedded.a")
 
-    file(MAKE_DIRECTORY "${HWLOC_INCLUDE_DIR}")
+    set(HWLOC_INCLUDE_DIRS
+            "${CMAKE_CURRENT_SOURCE_DIR}/external/hwloc/include"
+            "${HWLOC_BUILD_DIR}/include"
+    )
+    file(MAKE_DIRECTORY "${HWLOC_BUILD_DIR}/include")
 
     ExternalProject_Add(hwloc_external
             SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/hwloc"
             PREFIX "${HWLOC_PREFIX}"
             CONFIGURE_COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/external/hwloc/configure"
             --prefix=${HWLOC_INSTALL_DIR}
+            --enable-embedded-mode
             --enable-static
             --disable-shared
             --disable-cairo
             --disable-libxml2
             --disable-io
             BUILD_COMMAND make -j
-            INSTALL_COMMAND make install
+            INSTALL_COMMAND ""
             BUILD_BYPRODUCTS "${HWLOC_LIBRARY}"
     )
 
     add_library(hwloc STATIC IMPORTED GLOBAL)
     set_target_properties(hwloc PROPERTIES
             IMPORTED_LOCATION "${HWLOC_LIBRARY}"
-            INTERFACE_INCLUDE_DIRECTORIES "${HWLOC_INCLUDE_DIR}"
+            INTERFACE_INCLUDE_DIRECTORIES "${HWLOC_INCLUDE_DIRS}"
     )
     add_dependencies(hwloc hwloc_external)
-endif()
+endif ()
 
 
 add_library(moodyCamel INTERFACE)
@@ -127,9 +134,9 @@ target_include_directories(moodyCamel INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/ext
 
 add_library(frozen INTERFACE)
 target_include_directories(frozen INTERFACE
-"${CMAKE_CURRENT_SOURCE_DIR}/external/frozen/include")
+        "${CMAKE_CURRENT_SOURCE_DIR}/external/frozen/include")
 
-add_executable(SALF
+add_executable(SALF MACOSX_BUNDLE
         src/main.cpp
         src/gameCore.cpp
         src/gameCore.h
@@ -170,6 +177,8 @@ add_executable(SALF
         src/ui/uiElement.h
         src/vk/vkFont.cpp
         src/vk/vkFont.h
+        src/threads/uiThread.cpp
+        src/threads/uiThread.h
 )
 
 add_executable(generateSinCache
@@ -224,4 +233,10 @@ if (APPLE)
             "-framework CoreAudio"
             "-framework AudioToolbox"
     )
+    get_filename_component(VULKAN_LIB_DIR "${Vulkan_LIBRARY}" DIRECTORY)
+    set_target_properties(SALF PROPERTIES
+            BUILD_RPATH "${VULKAN_LIB_DIR}")
+    set_target_properties(SALF PROPERTIES
+    MACOSX_BUNDLE_GUI_IDENTIFIER "com.ryan.salf"
+)
 endif ()

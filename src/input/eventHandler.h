@@ -70,36 +70,34 @@ namespace salf::input {
     };
 
 
-    namespace detail {}
+    class EventHandler {
+    public:
+        void tick(); //call this per tick
+
+        void poll(); //call this on main thread
+
+
+        static EventHandler& getInstance() {
+            return eventHandler;
+        }
+
+    private:
+        explicit EventHandler() = default;
+
+        static EventHandler eventHandler;
+        std::vector<Event> events;
+        bool shift = false;
+        bool control = false;
+        bool alt = false;
+        bool super = false;
+        float x = 0.0f;
+        float y = 0.0f;
+        moodycamel::ReaderWriterQueue<Event> eventQueue;
+        absl::flat_hash_map<Input, Action> inputToActionMap;
+
+        //for game inputs, a vector of uint16t representing unit id's
+        //stuff like unit selection is handled on the render thread as inputs happen
+        //inside event theres data union, and the ones that have to do with certain units, put the offset and counts, and an isResource bool
+        //works becuase of unit view and resource view
+    };
 }
-
-class EventHandler {
-public:
-    void tick(); //call this per tick
-
-    void poll(); //call this on main thread
-
-
-    static EventHandler& getInstance() {
-        return eventHandler;
-    }
-
-private:
-    explicit EventHandler() = default;
-
-    static EventHandler eventHandler;
-    std::vector<salf::input::Event> events;
-    bool shift = false;
-    bool control = false;
-    bool alt = false;
-    bool super = false;
-    float x = 0.0f;
-    float y = 0.0f;
-    moodycamel::ReaderWriterQueue<salf::input::Event> eventQueue;
-    absl::flat_hash_map<salf::input::Input, salf::input::Action> inputToActionMap;
-
-    //for game inputs, a vector of uint16t representing unit id's
-    //stuff like unit selection is handled on the render thread as inputs happen
-    //inside event theres data union, and the ones that have to do with certain units, put the offset and counts, and an isResource bool
-    //works becuase of unit view and resource view
-};

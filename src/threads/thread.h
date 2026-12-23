@@ -16,54 +16,54 @@ namespace salf::thread {
         PCore,
         ECore
     };
-}
 
-class Thread {
-public:
-    explicit Thread(
-        salf::thread::CorePreference preference = salf::thread::CorePreference::None) noexcept : corePreference(
-        preference) {}
+    class Thread {
+    public:
+        explicit Thread(
+            CorePreference preference = CorePreference::None) noexcept : corePreference(
+            preference) {}
 
-    virtual ~Thread() {
-        stopThread();
-    }
-
-    virtual void startThread() {
-        if (corePreference == salf::thread::CorePreference::PCore) {
-            salf::thread::reservePCore();
+        virtual ~Thread() {
+            stopThread();
         }
-        else if (corePreference == salf::thread::CorePreference::ECore) {
-            salf::thread::reserveECore();
-        }
-        running.store(true, std::memory_order_relaxed);
-        thread = std::jthread(&Thread::threadEntry, this);
-    }
 
-    void stopThread() noexcept {
-        running.store(false, std::memory_order_relaxed);
+        virtual void startThread() {
+            if (corePreference == CorePreference::PCore) {
+                reservePCore();
+            }
+            else if (corePreference == CorePreference::ECore) {
+                reserveECore();
+            }
+            running.store(true, std::memory_order_relaxed);
+            thread = std::jthread(&Thread::threadEntry, this);
+        }
+
+        void stopThread() noexcept {
+            running.store(false, std::memory_order_relaxed);
+        };
+
+        void joinThread() {
+            if (thread.joinable()) {
+                thread.join();
+            }
+        }
+
+    private:
+        virtual void loop() = 0;
+        std::jthread thread;
+        CorePreference corePreference;
+
+        void threadEntry() {
+            if (corePreference == CorePreference::PCore) {
+                waitAndApplyPCores();
+            }
+            else if (corePreference == CorePreference::ECore) {
+                waitAndApplyECores();
+            }
+            loop();
+        }
+
+    protected:
+        std::atomic_bool running = true;
     };
-
-    void joinThread() {
-        if (thread.joinable()) {
-            thread.join();
-        }
-    }
-
-private:
-    virtual void loop() = 0;
-    std::jthread thread;
-    salf::thread::CorePreference corePreference;
-
-    void threadEntry() {
-        if (corePreference == salf::thread::CorePreference::PCore) {
-            salf::thread::waitAndApplyPCores();
-        }
-        else if (corePreference == salf::thread::CorePreference::ECore) {
-            salf::thread::waitAndApplyECores();
-        }
-        loop();
-    }
-
-protected:
-    std::atomic_bool running = true;
-};
+}

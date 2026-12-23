@@ -2,7 +2,6 @@
 
 #include <numbers>
 
-#include "glm/gtc/constants.hpp"
 
 namespace {
     //defined at compile time, will be expended as functionality increases
@@ -57,13 +56,13 @@ namespace {
     }
 }
 
-EventHandler EventHandler::eventHandler;
+salf::input::EventHandler salf::input::EventHandler::eventHandler;
 
-void EventHandler::poll() {
+void salf::input::EventHandler::poll() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        salf::input::Input input{shift, control, alt, super, x, y, generateButton(event), generateTags(event)};
-        salf::input::Action action = salf::input::Action::NONE;
+        Input input{shift, control, alt, super, x, y, generateButton(event), generateTags(event)};
+        Action action = Action::NONE;
         if (auto eventIterator = eventToActionMap.find(event.type); eventIterator != eventToActionMap.end()) {
             action = eventIterator->second;
         }
@@ -71,16 +70,15 @@ void EventHandler::poll() {
             action = inputIterator->second;
         }
 
-        eventQueue.enqueue(salf::input::Event{action, input, {}});
+        eventQueue.enqueue(Event{action, input, {}});
     }
 }
 
-void EventHandler::tick() {
+void salf::input::EventHandler::tick() {
     events.reserve(eventQueue.size_approx());
 
-    while (salf::input::Event* event = eventQueue.peek()) {
+    while (Event* event = eventQueue.peek()) {
         events.emplace_back(*event);
         eventQueue.pop();
     }
 }
-

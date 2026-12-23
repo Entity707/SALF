@@ -1,28 +1,31 @@
 #pragma once
 
-enum class ScreenStatus {
-    ACTIVE,
-    LOADING_IN,
-    EXIT
-};
 
-enum class Screens {
-    NONE,
-    TITLE_SCREEN
-};
+namespace salf::screen {
+    enum class ScreenStatus {
+        ACTIVE,
+        LOADING_IN,
+        EXIT
+    };
 
-class Screen {
-private:
-    ScreenStatus screenStatus = ScreenStatus::LOADING_IN;
-    Screens nextScreen = Screens::NONE;
+    enum class Screens {
+        NONE,
+        TITLE_SCREEN
+    };
 
-public:
-    virtual ~Screen() = default;
+    class Screen {
+    private:
+        ScreenStatus screenStatus = ScreenStatus::LOADING_IN;
+        Screens nextScreen = Screens::NONE;
 
-    ScreenStatus getScreenStatus() {
-        return screenStatus;
-    }
+    public:
+        virtual ~Screen() = default;
 
-    virtual void drawScreen() = 0;
-    virtual void tick() = 0;
-};
+        ScreenStatus getScreenStatus() {
+            return screenStatus;
+        }
+
+        virtual void drawScreen() = 0;
+        virtual void tick() = 0;
+    };
+}

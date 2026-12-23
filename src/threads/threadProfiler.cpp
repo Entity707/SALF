@@ -44,25 +44,25 @@ namespace {
     }
 }
 
-void ThreadProfiler::scheduleCalculationIfDue() {
-    int64_t now = salf::thread::detail::getTime();
+void salf::thread::ThreadProfiler::scheduleCalculationIfDue() {
+    int64_t now = detail::getTime();
     int64_t last = lastSchedule;
-    if (now - last < salf::thread::detail::CALCULATION_INTERVAL_NS) return;
+    if (now - last < detail::CALCULATION_INTERVAL_NS) return;
     if (!lastSchedule.compare_exchange_strong(last, now)) return;
     executor.async([this]() {
         calculateMetrics();
     });
 }
 
-void ThreadProfiler::calculateMetrics() {
+void salf::thread::ThreadProfiler::calculateMetrics() {
     calculate();
     logMetricsIfDue();
 }
 
-void ThreadProfiler::logMetricsIfDue() {
-    if (salf::thread::detail::getTime() - lastLog > salf::thread::detail::LOG_INTERVAL_NS) {
-        lastLog = salf::thread::detail::getTime();
-        salf::thread::Metrics snapshot = metrics;
+void salf::thread::ThreadProfiler::logMetricsIfDue() {
+    if (detail::getTime() - lastLog > detail::LOG_INTERVAL_NS) {
+        lastLog = detail::getTime();
+        Metrics snapshot = metrics;
         logMetric("Frame", "FPS", snapshot.frame);
         logMetric("Tick", "TPS", snapshot.tick);
         logMetric("Poll", "PPS", snapshot.poll);
@@ -74,8 +74,8 @@ void ThreadProfiler::logMetricsIfDue() {
     }
 }
 
-void ThreadProfiler::logStagesAndReset() {
-    for (int i = 0; i < salf::thread::detail::FRAME_STAGE_COUNT; i++) {
+void salf::thread::ThreadProfiler::logStagesAndReset() {
+    for (int i = 0; i < detail::FRAME_STAGE_COUNT; i++) {
         auto& samples = frameStageSamples[i];
         if (samples.empty()) continue;
         std::sort(samples.begin(), samples.end());
@@ -86,14 +86,14 @@ void ThreadProfiler::logStagesAndReset() {
         double sum = 0;
         for (int64_t sample : samples) sum += sample;
         salf::util::logInfo(
-            salf::util::LogType::PERFORMANCE, "{}: avg {:.3f} ms p99 {:.3f} ms max {:.3f} ms",
-            salf::thread::detail::FRAME_STAGE_NAMES[i], sum / samples.size() / 1e6,
+            util::LogType::PERFORMANCE, "{}: avg {:.3f} ms p99 {:.3f} ms max {:.3f} ms",
+            detail::FRAME_STAGE_NAMES[i], sum / samples.size() / 1e6,
             samples[static_cast<size_t>(samples.size() * 0.99)] / 1e6, samples.back() / 1e6);
         samples.clear();
     }
     salf::util::logInfo(salf::util::LogType::PERFORMANCE, "Frame Spikes: {} minor, {} severe, worst frame {:.3f} ms",
                         frameSpikeCount, frameSevereSpikeCount, worstFrame / 1e6);
-    for (int i = 0; i < salf::thread::detail::POLL_STAGE_COUNT; i++) {
+    for (int i = 0; i < detail::POLL_STAGE_COUNT; i++) {
         auto& samples = pollStageSamples[i];
         if (samples.empty()) continue;
         std::sort(samples.begin(), samples.end());
@@ -104,8 +104,8 @@ void ThreadProfiler::logStagesAndReset() {
         double sum = 0;
         for (int64_t sample : samples) sum += sample;
         salf::util::logInfo(
-            salf::util::LogType::PERFORMANCE, "{}: avg {:.3f} ms p99 {:.3f} ms max {:.3f} ms",
-            salf::thread::detail::POLL_STAGE_NAMES[i], sum / samples.size() / 1e6,
+            util::LogType::PERFORMANCE, "{}: avg {:.3f} ms p99 {:.3f} ms max {:.3f} ms",
+            detail::POLL_STAGE_NAMES[i], sum / samples.size() / 1e6,
             samples[static_cast<size_t>(samples.size() * 0.99)] / 1e6, samples.back() / 1e6);
         samples.clear();
     }
@@ -121,7 +121,7 @@ void ThreadProfiler::logStagesAndReset() {
 }
 
 
-void ThreadProfiler::calculate() {
+void salf::thread::ThreadProfiler::calculate() {
     drainQueues();
     if (latestTime == -1) return;
     int64_t referenceTime = latestTime;
@@ -130,11 +130,11 @@ void ThreadProfiler::calculate() {
     ticks.evict(referenceTime);
     polls.evict(referenceTime);
 
-    if (!hasTails || referenceTime - lastTailRefresh >= salf::thread::detail::TAIL_INTERVAL_NS) {
+    if (!hasTails || referenceTime - lastTailRefresh >= detail::TAIL_INTERVAL_NS) {
         frameTail = computeTail(frames.values[0]);
         frameWorkTail = computeTail(frames.values[1]);
 
-        for (int channel = 0; channel < salf::thread::detail::TICK_CHANNEL_COUNT; channel++) {
+        for (int channel = 0; channel < detail::TICK_CHANNEL_COUNT; channel++) {
             tickTails[channel] = computeTail(ticks.values[channel]);
         }
         lastTailRefresh = referenceTime;
@@ -148,31 +148,31 @@ void ThreadProfiler::calculate() {
     int tickFrom = ticks.recentStart(referenceTime);
     int pollFrom = polls.recentStart(referenceTime);
 
-    salf::thread::Metric pacingMetric = metric(frames, 0, frameFrom, targetFps, frameTail);
-    salf::thread::Metric workMetric = metric(frames, 1, frameFrom, targetFps, frameWorkTail);
-    salf::thread::Metric frameMetric = workMetric;
+    Metric pacingMetric = metric(frames, 0, frameFrom, targetFps, frameTail);
+    Metric workMetric = metric(frames, 1, frameFrom, targetFps, frameWorkTail);
+    Metric frameMetric = workMetric;
     frameMetric.metric = pacingMetric.metric;
     frameMetric.metric1 = pacingMetric.metric1;
     frameMetric.metric01 = pacingMetric.metric01;
     frameMetric.metric95 = pacingMetric.metric95;
     frameMetric.metric99 = pacingMetric.metric99;
 
-    pacingMetric = metric(polls, 0, pollFrom, salf::thread::detail::targetPPS, pollTail);
-    workMetric = metric(polls, 1, pollFrom, salf::thread::detail::targetPPS, pollWorkTail);
-    salf::thread::Metric pollMetric = workMetric;
+    pacingMetric = metric(polls, 0, pollFrom, detail::targetPPS, pollTail);
+    workMetric = metric(polls, 1, pollFrom, detail::targetPPS, pollWorkTail);
+    Metric pollMetric = workMetric;
     pollMetric.metric = pacingMetric.metric;
     pollMetric.metric1 = pacingMetric.metric1;
     pollMetric.metric01 = pacingMetric.metric01;
     pollMetric.metric95 = pacingMetric.metric95;
     pollMetric.metric99 = pacingMetric.metric99;
 
-    salf::thread::Metric tickPacing = metric(ticks, salf::thread::detail::TICK_INTERVAL, tickFrom,
-                                             salf::thread::detail::targetTps,
-                                             tickTails[salf::thread::detail::TICK_INTERVAL]);
-    salf::thread::Metric tickWork = metric(ticks, salf::thread::detail::TICK, tickFrom,
-                                           salf::thread::detail::targetTps,
-                                           tickTails[salf::thread::detail::TICK]);
-    salf::thread::Metric tickMetric = tickWork;
+    Metric tickPacing = metric(ticks, detail::TICK_INTERVAL, tickFrom,
+                                             detail::targetTps,
+                                             tickTails[detail::TICK_INTERVAL]);
+    Metric tickWork = metric(ticks, detail::TICK, tickFrom,
+                                           detail::targetTps,
+                                           tickTails[detail::TICK]);
+    Metric tickMetric = tickWork;
     tickMetric.metric = tickPacing.metric;
     tickMetric.metric1 = tickPacing.metric1;
     tickMetric.metric01 = tickPacing.metric01;
@@ -189,14 +189,14 @@ void ThreadProfiler::calculate() {
     };
 }
 
-void ThreadProfiler::drainQueues() {
-    salf::thread::FrameRateData frameData{};
+void salf::thread::ThreadProfiler::drainQueues() {
+    FrameRateData frameData{};
     while (frameQueue.try_dequeue(frameData)) {
-        const int64_t stages[salf::thread::detail::FRAME_STAGE_COUNT] = {
+        const int64_t stages[detail::FRAME_STAGE_COUNT] = {
             frameData.fence, frameData.acquire, frameData.record, frameData.submit, frameData.present,
             frameData.swapchain
         };
-        for (int i = 0; i < salf::thread::detail::FRAME_STAGE_COUNT; i++) {
+        for (int i = 0; i < detail::FRAME_STAGE_COUNT; i++) {
             frameStageSamples[i].push_back(stages[i]);
         }
 
@@ -223,12 +223,12 @@ void ThreadProfiler::drainQueues() {
         latestTime = std::max(latestTime, frameData.frameEnd);
     }
 
-    salf::thread::TickRateData tickData{};
+    TickRateData tickData{};
     while (tickQueue.try_dequeue(tickData)) {
         if (hasPrevTick) {
             ticks.ends.push_back(tickData.tickEnd);
-            ticks.values[salf::thread::detail::TICK].push_back(tickData.tickEnd - tickData.tickStart);
-            ticks.values[salf::thread::detail::TICK_INTERVAL].push_back(tickData.tickStart - prevTickStart);
+            ticks.values[detail::TICK].push_back(tickData.tickEnd - tickData.tickStart);
+            ticks.values[detail::TICK_INTERVAL].push_back(tickData.tickStart - prevTickStart);
         }
         // ticks.values[PHYSICS].add(tickData.physicsTime());
         // ticks.values[SPATIAL_PARTITION].add(tickData.spatialPartitionTime());
@@ -239,17 +239,17 @@ void ThreadProfiler::drainQueues() {
         latestTime = std::max(latestTime, tickData.tickEnd);
     }
 
-    salf::thread::PollRateData pollData{};
+    PollRateData pollData{};
     while (pollQueue.try_dequeue(pollData)) {
-        const int64_t stages[salf::thread::detail::POLL_STAGE_COUNT] = {};
-        for (int i = 0; i < salf::thread::detail::POLL_STAGE_COUNT; i++) {
+        const int64_t stages[detail::POLL_STAGE_COUNT] = {};
+        for (int i = 0; i < detail::POLL_STAGE_COUNT; i++) {
             pollStageSamples[i].push_back(stages[i]);
         }
 
         const int64_t work = pollData.pollEnd - pollData.pollStart;
         worstPoll = std::max(worstPoll, work);
 
-        constexpr double ref = 1000000000.0 / salf::thread::detail::targetPPS;
+        constexpr double ref = 1000000000.0 / detail::targetPPS;
         if constexpr (ref > 0) {
             if (constexpr double severeMult = 2.0; work > ref * severeMult) pollSevereSpikeCount++;
             else if (constexpr double minorMult = 1.0; work > ref * minorMult) pollSpikeCount++;
@@ -266,10 +266,10 @@ void ThreadProfiler::drainQueues() {
     }
 }
 
-salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series, int channel, int from,
-                                            double targetRate, salf::thread::detail::Tail tail) {
+salf::thread::Metric salf::thread::ThreadProfiler::metric(detail::Series series, int channel, int from,
+                                                          double targetRate, detail::Tail tail) {
     int entryCount = series.ends.size();
-    if (entryCount == 0) return salf::thread::detail::EMPTY_METRIC;
+    if (entryCount == 0) return detail::EMPTY_METRIC;
 
     std::vector<int64_t> channelValues = series.values[channel];
     int recentCount = entryCount - from;
@@ -291,7 +291,7 @@ salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series,
 
     double budgetMs = targetRate > 0 ? 1000.0 / targetRate : 0;
 
-    return salf::thread::Metric{
+    return Metric{
         metric,
         toPerSecond(tail.low1Percent),
         toPerSecond(tail.low01Percent),
@@ -306,12 +306,13 @@ salf::thread::Metric ThreadProfiler::metric(salf::thread::detail::Series series,
     };
 }
 
-salf::thread::SubMetric ThreadProfiler::subMetric(int channel, int from, salf::thread::detail::Tail tail) {
+salf::thread::SubMetric
+salf::thread::ThreadProfiler::subMetric(int channel, int from, detail::Tail tail) {
     int entryCount = ticks.ends.size();
-    if (entryCount == 0) return salf::thread::detail::EMPTY_SUBMETRIC;
+    if (entryCount == 0) return detail::EMPTY_SUBMETRIC;
 
     std::vector<int64_t> subsystemTimes = ticks.values[channel];
-    std::vector<int64_t> tickTimes = ticks.values[salf::thread::detail::TICK];
+    std::vector<int64_t> tickTimes = ticks.values[detail::TICK];
     int recentCount = entryCount - from;
 
     double sum = 0;
@@ -326,7 +327,7 @@ salf::thread::SubMetric ThreadProfiler::subMetric(int channel, int from, salf::t
     double averageMs = recentCount > 0 ? sum / recentCount / 1000000.0 : 0;
     double percentTotal = recentCount > 0 ? (sumFraction / recentCount) * 100.0 : 0;
 
-    return salf::thread::SubMetric{
+    return SubMetric{
         averageMs,
         tail.low1Percent / 1000000.0,
         tail.low01Percent / 1000000.0,
@@ -336,13 +337,13 @@ salf::thread::SubMetric ThreadProfiler::subMetric(int channel, int from, salf::t
     };
 }
 
-salf::thread::detail::Tail ThreadProfiler::computeTail(std::vector<int64_t>& values) {
+salf::thread::detail::Tail salf::thread::ThreadProfiler::computeTail(std::vector<int64_t>& values) {
     size_t count = values.size();
-    if (count == 0) return salf::thread::detail::EMPTY_TAIL;
+    if (count == 0) return detail::EMPTY_TAIL;
     sortBuffer = values;
     std::sort(sortBuffer.begin(), sortBuffer.end());
 
-    return salf::thread::detail::Tail{
+    return detail::Tail{
         averageTail(sortBuffer.data(), count, 0.99),
         averageTail(sortBuffer.data(), count, 0.999),
         static_cast<double>(sortBuffer[static_cast<std::size_t>(static_cast<double>(count) * 0.95)]),
@@ -350,12 +351,12 @@ salf::thread::detail::Tail ThreadProfiler::computeTail(std::vector<int64_t>& val
     };
 }
 
-void ThreadProfiler::clearHistoryNow() {
-    salf::thread::FrameRateData frameData{};
+void salf::thread::ThreadProfiler::clearHistoryNow() {
+    FrameRateData frameData{};
     while (frameQueue.try_dequeue(frameData)) {}
-    salf::thread::TickRateData tickData{};
+    TickRateData tickData{};
     while (tickQueue.try_dequeue(tickData)) {}
-    salf::thread::PollRateData pollData{};
+    PollRateData pollData{};
     while (pollQueue.try_dequeue(pollData)) {}
 
     frames.clear();
@@ -367,11 +368,11 @@ void ThreadProfiler::clearHistoryNow() {
     hasPrevPoll = false;
     latestTime = -1;
 
-    frameTail = salf::thread::detail::EMPTY_TAIL;
-    frameWorkTail = salf::thread::detail::EMPTY_TAIL;
-    pollTail = salf::thread::detail::EMPTY_TAIL;
-    pollWorkTail = salf::thread::detail::EMPTY_TAIL;
-    tickTails.fill(salf::thread::detail::EMPTY_TAIL);
+    frameTail = detail::EMPTY_TAIL;
+    frameWorkTail = detail::EMPTY_TAIL;
+    pollTail = detail::EMPTY_TAIL;
+    pollWorkTail = detail::EMPTY_TAIL;
+    tickTails.fill(detail::EMPTY_TAIL);
     hasTails = false;
     lastTailRefresh = 0;
 
@@ -386,44 +387,44 @@ void ThreadProfiler::clearHistoryNow() {
     workEma = 0;
 
     metrics = {};
-    lastLog = salf::thread::detail::getTime();
+    lastLog = detail::getTime();
 }
 
-void ThreadProfiler::clearHistory() {
+void salf::thread::ThreadProfiler::clearHistory() {
     executor.async([this]() {
         clearHistoryNow();
     });
 }
 
-void ThreadProfiler::shutdown() {
+void salf::thread::ThreadProfiler::shutdown() {
     running = false;
     executor.wait_for_all();
 }
 
 
-void ThreadProfiler::setTargetFps(double fps) {
+void salf::thread::ThreadProfiler::setTargetFps(double fps) {
     targetFps = fps;
 }
 
-salf::thread::Metrics ThreadProfiler::getMetrics() {
+salf::thread::Metrics salf::thread::ThreadProfiler::getMetrics() {
     return metrics;
 }
 
-void ThreadProfiler::submitFrameData(const salf::thread::FrameRateData& frameData) {
+void salf::thread::ThreadProfiler::submitFrameData(const FrameRateData& frameData) {
     frameQueue.enqueue(frameData);
 }
 
-void ThreadProfiler::submitTickData(const salf::thread::TickRateData& tickData) {
+void salf::thread::ThreadProfiler::submitTickData(const TickRateData& tickData) {
     tickQueue.enqueue(tickData);
 }
 
-void ThreadProfiler::submitPollData(const salf::thread::PollRateData& pollData) {
+void salf::thread::ThreadProfiler::submitPollData(const PollRateData& pollData) {
     pollQueue.enqueue(pollData);
     scheduleCalculationIfDue();
 }
 
 
-ThreadProfiler& ThreadProfiler::getInstance() {
+salf::thread::ThreadProfiler& salf::thread::ThreadProfiler::getInstance() {
     static ThreadProfiler threadProfiler;
     return threadProfiler;
 }

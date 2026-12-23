@@ -13,6 +13,10 @@
 #include "threads/threadProfiler.h"
 
 namespace salf::vk {
+    namespace detail {
+        struct VulkanContext;
+    }
+
     enum class Pipeline {
         UI
     };
@@ -35,6 +39,18 @@ namespace salf::vk {
     };
 
     static_assert(sizeof(Element2D) == 44);
+
+    class VkManager {
+    public:
+        int init();
+        void cleanup();
+        void render(thread::FrameRateData& frameData);
+
+    private:
+        detail::VulkanContext* vulkanContext;
+
+        static void vkInitFailed(char const* message);
+    };
 }
 
 namespace salf::vk::detail {
@@ -118,16 +134,3 @@ namespace salf::vk::detail {
         return vulkanContext->computePipelines[static_cast<int>(computePipeline)];
     }
 }
-
-
-class VkManager {
-public:
-    int init();
-    void cleanup();
-    void render(salf::thread::FrameRateData& frameData);
-
-private:
-    salf::vk::detail::VulkanContext* vulkanContext;
-
-    static void vkInitFailed(char const* message);
-};

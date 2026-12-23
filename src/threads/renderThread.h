@@ -1,11 +1,12 @@
 #pragma once
 #include "thread.h"
 
+namespace salf::thread {
+    class RenderThread : public Thread {
+    public:
+        RenderThread() : Thread(CorePreference::PCore) {}
 
-class RenderThread : public Thread {
-public:
-    RenderThread() : Thread(salf::thread::CorePreference::PCore) {}
-
-private:
-    void loop() override;
-};
+    private:
+        void loop() override;
+    };
+}

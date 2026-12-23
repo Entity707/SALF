@@ -3,24 +3,22 @@
 #include "threads/threadAffinity.h"
 #include "threads/threadProfiler.h"
 
-VkManager GameCore::vkManager;
+salf::vk::VkManager salf::GameCore::vkManager;
 
-int GameCore::startGame() {
+int salf::GameCore::startGame() {
     if (vkManager.init() == -1) return -1;
-
-    salf::thread::affinityInit();
+    thread::affinityInit();
     logicThread.startThread();
     renderThread.startThread();
-    salf::thread::affinityFinalize();
-    eventThread.startThread();
-
+    uiThread.startThread();
+    thread::affinityFinalize();
+    pollThread.startThread();
     logicThread.stopThread();
     renderThread.stopThread();
     logicThread.joinThread();
     renderThread.joinThread();
-
-
+    uiThread.joinThread();
     vkManager.cleanup();
-    salf::thread::affinityShutdown();
+    thread::affinityShutdown();
     return 0;
 }

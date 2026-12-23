@@ -495,7 +495,7 @@ namespace salf::vk::detail {
         return 0;
     }
 
-    int createElement2DDescriptors(salf::vk::detail::VulkanContext& vulkanContext, VkImageView atlasView) {
+    int createElement2DDescriptors(VulkanContext& vulkanContext, VkImageView atlasView) {
         VkSamplerCreateInfo samplerInfo = {};
         samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
         samplerInfo.magFilter = VK_FILTER_LINEAR;
@@ -513,13 +513,13 @@ namespace salf::vk::detail {
 
         VkDescriptorPoolSize poolSizes[2] = {};
         poolSizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        poolSizes[0].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+        poolSizes[0].descriptorCount = FRAMES_IN_FLIGHT;
         poolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSizes[1].descriptorCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+        poolSizes[1].descriptorCount = FRAMES_IN_FLIGHT;
 
         VkDescriptorPoolCreateInfo poolInfo = {};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        poolInfo.maxSets = salf::vk::detail::FRAMES_IN_FLIGHT;
+        poolInfo.maxSets = FRAMES_IN_FLIGHT;
         poolInfo.poolSizeCount = 2;
         poolInfo.pPoolSizes = poolSizes;
         if (vkCreateDescriptorPool(vulkanContext.device, &poolInfo, nullptr, &vulkanContext.element2DDescriptorPool) !=
@@ -528,14 +528,14 @@ namespace salf::vk::detail {
             return -1;
         }
 
-        VkDescriptorSetLayout layouts[salf::vk::detail::FRAMES_IN_FLIGHT];
+        VkDescriptorSetLayout layouts[FRAMES_IN_FLIGHT];
         for (auto& l : layouts) l = vulkanContext.element2DSetLayout;
 
-        VkDescriptorSet sets[salf::vk::detail::FRAMES_IN_FLIGHT];
+        VkDescriptorSet sets[FRAMES_IN_FLIGHT];
         VkDescriptorSetAllocateInfo allocInfo = {};
         allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
         allocInfo.descriptorPool = vulkanContext.element2DDescriptorPool;
-        allocInfo.descriptorSetCount = salf::vk::detail::FRAMES_IN_FLIGHT;
+        allocInfo.descriptorSetCount = FRAMES_IN_FLIGHT;
         allocInfo.pSetLayouts = layouts;
         if (vkAllocateDescriptorSets(vulkanContext.device, &allocInfo, sets) != VK_SUCCESS) {
             salf::util::logError("descriptor set allocation failed");
@@ -547,7 +547,7 @@ namespace salf::vk::detail {
         imageInfo.imageView = atlasView;
         imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
-        for (uint32_t i = 0; i < salf::vk::detail::FRAMES_IN_FLIGHT; i++) {
+        for (uint32_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
             vulkanContext.frames[i].element2DSet = sets[i];
 
             VkDescriptorBufferInfo bufferInfo = {};

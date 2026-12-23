@@ -1,14 +1,16 @@
 #pragma once
-#include <thread>
 
 #include "thread.h"
+class GameCore;
 
-class PollThread : public Thread {
-public:
-    void startThread() override {
-        loop();
-    }
+namespace salf::thread {
+    class PollThread : public Thread {
+    public:
+        void startThread() override {
+            loop();
+        }
 
-private:
-    void loop() override;
-};
+    private:
+        void loop() override;
+    };
+}
