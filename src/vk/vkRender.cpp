@@ -76,7 +76,7 @@ namespace salf::vk::detail {
         const float vh = uiHeight * scale;
         VkViewport viewport = {(extent.width - vw) * 0.5f, (extent.height - vh) * 0.5f, vw, vh, 0.0f, 1.0f};
         VkRect2D scissor = {
-            {(int32_t)std::floor(viewport.x), (int32_t)std::floor(viewport.y)},
+            {std::max(0, (int32_t)std::floor(viewport.x)), std::max(0, (int32_t)std::floor(viewport.y))},
             {(uint32_t)std::ceil(vw), (uint32_t)std::ceil(vh)}
         };
         scissor.extent.width = std::min(scissor.extent.width, extent.width - scissor.offset.x);

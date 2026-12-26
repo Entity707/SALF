@@ -5,7 +5,6 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Vulkan REQUIRED)
-find_package(Vulkan REQUIRED COMPONENTS shaderc_combined)
 message(STATUS "Vulkan_LIBRARY = ${Vulkan_LIBRARY}")
 message(STATUS "ENV{VULKAN_SDK} = $ENV{VULKAN_SDK}")
 
@@ -42,11 +41,6 @@ set(HWINFO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(HWINFO_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/hwinfo EXCLUDE_FROM_ALL)
 
-set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
-set(JSON_Install OFF CACHE BOOL "" FORCE)
-set(JSON_MultipleHeaders OFF CACHE BOOL "" FORCE)
-add_subdirectory(external/json EXCLUDE_FROM_ALL)
-
 set(MINIAUDIO_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(MINIAUDIO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/miniaudio EXCLUDE_FROM_ALL)
@@ -77,6 +71,18 @@ add_subdirectory(external/vk-bootstrap EXCLUDE_FROM_ALL)
 set(VMA_BUILD_DOCUMENTATION OFF CACHE BOOL "" FORCE)
 set(VMA_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/VulkanMemoryAllocator EXCLUDE_FROM_ALL)
+
+add_subdirectory(external/glaze EXCLUDE_FROM_ALL)
+
+set(SHADERC_SKIP_TESTS ON CACHE BOOL "" FORCE)
+set(SHADERC_SKIP_EXAMPLES ON CACHE BOOL "" FORCE)
+set(SHADERC_SKIP_EXECUTABLES ON CACHE BOOL "" FORCE)
+set(SHADERC_SKIP_COPYRIGHT_CHECK ON CACHE BOOL "" FORCE)
+
+set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+set(SKIP_GLSLANG_INSTALL ON CACHE BOOL "" FORCE)
+
+add_subdirectory(external/shaderc EXCLUDE_FROM_ALL)
 
 if (WIN32)
     set(HWLOC_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
@@ -204,7 +210,6 @@ target_include_directories(SALF PRIVATE
 
 target_link_libraries(SALF PRIVATE
         Vulkan::Vulkan
-        Vulkan::shaderc_combined
         SDL3::SDL3-static
         vk-bootstrap::vk-bootstrap
         GPUOpen::VulkanMemoryAllocator
@@ -213,7 +218,6 @@ target_link_libraries(SALF PRIVATE
         hwy
         lfreist-hwinfo::hwinfo
         hwloc
-        nlohmann_json::nlohmann_json
         quill::quill
         miniaudio
         absl::flat_hash_map
@@ -222,6 +226,8 @@ target_link_libraries(SALF PRIVATE
         moodyCamel
         frozen
         stb
+        glaze::glaze
+        shaderc_combined
         ${CMAKE_DL_LIBS}
 )
 
@@ -240,4 +246,7 @@ if (APPLE)
     set_target_properties(SALF PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.ryan.salf"
 )
+endif ()
+if (MSVC)
+    target_compile_options(SALF PRIVATE /Zc:preprocessor)
 endif ()

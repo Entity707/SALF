@@ -1,7 +1,7 @@
 vulkan: https://vulkan.lunarg.com/sdk/home
 sdl3: https://github.com/libsdl-org/SDL/releases
 vk-bootstrap: https://github.com/charles-lunarg/vk-bootstrap/releases
-nlohmann_json: https://github.com/nlohmann/json/releases
+glaze: https://github.com/stephenberry/glaze/releases
 tinygltf: https://github.com/syoyo/tinygltf/releases
 hwinfo: https://github.com/lfreist/hwinfo/releases
 quill: https://github.com/odygrd/quill/releases
@@ -17,3 +17,4 @@ moodycamel:
   concurrentqueue: https://github.com/cameron314/concurrentqueue
   readerwriterqueue: https://github.com/cameron314/readerwriterqueue
 frozen: https://github.com/serge-sans-paille/frozen (just the include folder)
+shaderc: https://github.com/google/shaderc/tags
