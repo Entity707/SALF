@@ -1,8 +1,11 @@
 #include "logicThread.h"
 
+#include "SDL3/SDL_thread.h"
+#include "thread.h"
 #include "threadAffinity.h"
 #include "threadProfiler.h"
 #include "input/eventHandler.h"
+#include <cstdint>
 
 
 void salf::thread::LogicThread::loop() {
@@ -21,10 +24,10 @@ void salf::thread::LogicThread::loop() {
             //TODO: logic
             targetTime += interval;
             int64_t time = detail::getTime();
-            if (time > targetTime + interval) {
-                targetTime = time + interval;
+            if (time > targetTime + interval*20) {
+                targetTime = time - interval*20;
             }
-            ThreadProfiler::getInstance().submitTickData(TickRateData{
+            threadProfiler.submitTickData(TickRateData{
                 startTime, time
             });
         }

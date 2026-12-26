@@ -1,10 +1,16 @@
 #include "eventHandler.h"
-
-#include <numbers>
+#include "frozen/unordered_map.h"
+#include <cstdint>
+#include "SDL3/SDL_events.h"
+#include "SDL3/SDL_events.h"
+#include "SDL3/SDL_events.h"
+#include "SDL3/SDL_events.h"
+#include "SDL3/SDL_events.h"
+#include <cstdint>
 
 
 namespace {
-    //defined at compile time, will be expended as functionality increases
+    //defined at compile time, will be extended as functionality increases
     constexpr auto eventToActionMap = frozen::make_unordered_map<uint32_t, salf::input::Action>({
         {SDL_EVENT_QUIT, salf::input::Action::QUIT}
     });

@@ -260,7 +260,7 @@ namespace salf::math {
 
         int64_t wideDeltaX = dx.num;
         int64_t wideDeltaY = dy.num;
-        uint64_t wideRadiusSum = static_cast<uint64_t>(rSum.num);
+        auto wideRadiusSum = static_cast<uint64_t>(rSum.num);
 
         uint64_t distanceSquared = static_cast<uint64_t>(wideDeltaX * wideDeltaX) +
             static_cast<uint64_t>(wideDeltaY * wideDeltaY);
@@ -298,7 +298,7 @@ namespace salf::math {
     }
 
     [[nodiscard]] fix_t cos(angle_t angle) noexcept {
-        uint16_t shiftedAngle = static_cast<uint16_t>(angle.num + angle_t::QUARTER);
+        auto shiftedAngle = static_cast<uint16_t>(angle.num + angle_t::QUARTER);
         return SIN_CACHE[shiftedAngle >> SIN_INDEX_SHIFT];
     }
 
@@ -312,7 +312,7 @@ namespace salf::math {
         int64_t numerator = flip ? absX : absY;
         int64_t denominator = flip ? absY : absX;
 
-        int32_t lutIndex = static_cast<int32_t>(
+        auto lutIndex = static_cast<int32_t>(
             ((numerator << ATAN_TABLE_BITS) + (denominator >> 1)) / denominator
         );
         uint16_t angle = ATAN_CACHE[lutIndex];

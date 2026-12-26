@@ -1,7 +1,10 @@
 #include "pollThread.h"
 
+#include "SDL3/SDL_thread.h"
+#include "thread.h"
 #include "threadProfiler.h"
 #include "input/eventHandler.h"
+#include <cstdint>
 
 void salf::thread::PollThread::loop() {
     SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);

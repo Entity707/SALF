@@ -1,7 +1,7 @@
 #include "gameCore.h"
 
 #include "threads/threadAffinity.h"
-#include "threads/threadProfiler.h"
+#include "vk/vkManager.h"
 
 salf::vk::VkManager salf::GameCore::vkManager;
 

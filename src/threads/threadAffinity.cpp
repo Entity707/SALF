@@ -2,6 +2,10 @@
 
 #include <atomic>
 #include <hwloc.h>
+#include <hwloc/bitmap.h>
+#include <hwloc/cpukinds.h>
+#include <hwloc/cpukinds.h>
+#include <hwloc/bitmap.h>
 
 namespace {
     hwloc_topology_t topology;

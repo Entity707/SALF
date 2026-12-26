@@ -1,5 +1,10 @@
 #include "vkShaderCompiler.h"
 
+#include <string_view>
+#include <ios>
+#include <cstdint>
+#include <shaderc/shaderc.h>
+#include <shaderc/status.h>
 #include <vulkan/vulkan_core.h>
 #include <shaderc/shaderc.hpp>
 

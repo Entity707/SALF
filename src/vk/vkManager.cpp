@@ -1,12 +1,11 @@
 #include "vkManager.h"
 
-#include <iostream>
 
+#include "threads/threadProfiler.h"
 #include "vkCleanup.h"
 #include "vkInit.h"
 #include "vkRender.h"
 #include "../util/log.h"
-#include "quill/Logger.h"
 
 int salf::vk::VkManager::init() {
     vulkanContext = new detail::VulkanContext();

@@ -1,6 +1,12 @@
 #include "vkRender.h"
 
-#include <iostream>
+#include <cstdint>
+#include <algorithm>
+#include <cmath>
+#include <algorithm>
+#include <cstdint>
+#include <cstddef>
+#include <cstring>
 #include <vulkan/vulkan_core.h>
 
 #include "vkInit.h"
@@ -8,6 +14,7 @@
 #include "../util/log.h"
 #include "threads/thread.h"
 #include "threads/threadProfiler.h"
+#include "vkPipelines.h"
 
 namespace {
     constexpr float uiHeight = 1080.0f;
@@ -82,11 +89,11 @@ namespace salf::vk::detail {
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanContext.element2DPipelineLayout, 0, 1,
                                 &frame.element2DSet, 0, nullptr);
 
-        Element2DPush pc = {
+        Element2DPush push = {
             {2.0f / uiWidth, 2.0f / uiHeight}, {vulkanContext.element2DAtlasWidth, vulkanContext.element2DAtlasHeight},
             vulkanContext.element2DSDFSpread
         };
-        vkCmdPushConstants(cmd, vulkanContext.element2DPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(pc), &pc);
+        vkCmdPushConstants(cmd, vulkanContext.element2DPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), &push);
 
         vkCmdDraw(cmd, 4, elementCount, 0, 0);
 

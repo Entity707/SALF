@@ -1,7 +1,8 @@
 #include "renderThread.h"
 
-#include <iostream>
+#include <cstdint>
 
+#include "thread.h"
 #include "threadAffinity.h"
 #include "threadProfiler.h"
 #include "SDL3/SDL_thread.h"

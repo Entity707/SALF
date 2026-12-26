@@ -1,4 +1,9 @@
 #include "vkFont.h"
+#include <string>
+#include <vector>
+#include <iterator>
+#include <cstddef>
+#include <algorithm>
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <fstream>
 #include <ios>

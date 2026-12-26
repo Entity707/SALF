@@ -1,6 +1,7 @@
+#include <_time.h>
 #include <algorithm>
 #include <chrono>
-#include <atomic>
+#include <cstdint>
 
 
 #include "thread.h"
@@ -17,7 +18,7 @@
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif
 #else
-#include <time.h>
+#include <ctime>
 #endif
 
 #if defined(_MSC_VER)

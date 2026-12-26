@@ -170,7 +170,7 @@ namespace salf::thread {
 
             void add(int64_t end, int64_t interval, int64_t work);
             void evict(int64_t referenceTime);
-            std::size_t recentStart(int64_t referenceTime) const;
+            [[nodiscard]] std::size_t recentStart(int64_t referenceTime) const;
             void clear();
         };
 

@@ -9,5 +9,6 @@ namespace salf::thread {
 
     private:
         void loop() override;
+        
     };
 }

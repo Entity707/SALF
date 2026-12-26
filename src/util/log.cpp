@@ -1,5 +1,16 @@
 #include "log.h"
+#include "quill/Logger.h"
+#include "quill/Backend.h"
+#include "quill/Frontend.h"
+#include "quill/core/Common.h"
 #include "quill/sinks/ConsoleSink.h"
+#include <filesystem>
+#include <string_view>
+#include <cstddef>
+#include "quill/sinks/RotatingFileSink.h"
+#include "quill/sinks/RotatingSink.h"
+#include "quill/sinks/FileSink.h"
+#include <utility>
 
 #ifndef PROJECT_ROOT_DIR
 #define PROJECT_ROOT_DIR "."

@@ -1,3 +1,14 @@
+#include "SDL3/SDL_video.h"
+#include "SDL3/SDL_error.h"
+#include <cstdint>
+#include "vkPipelines.h"
+#include <shaderc/shaderc.h>
+#include <cstdint>
+#include <string>
+#include <cstring>
+#include "VkBootstrap.h"
+#include "SDL3/SDL_stdinc.h"
+#include "VkBootstrap.h"
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #define VMA_IMPLEMENTATION
 #define VMA_STATIC_VULKAN_FUNCTIONS 1
@@ -5,7 +16,6 @@
 
 #include "vkInit.h"
 
-#include <iostream>
 #include <vulkan/vulkan_core.h>
 
 #include "vkManager.h"

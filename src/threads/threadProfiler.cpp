@@ -1,7 +1,13 @@
 #include "threadProfiler.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <cstddef>
+#include <atomic>
+#include <mutex>
 #include <string_view>
+#include <vector>
+#include <utility>
 
 #include "thread.h"
 #include "util/log.h"
