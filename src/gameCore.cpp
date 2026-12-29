@@ -11,8 +11,10 @@ int salf::GameCore::startGame() {
     logicThread.startThread();
     renderThread.startThread();
     uiThread.startThread();
+    pollThread.reserveCores();
     thread::affinityFinalize();
     pollThread.startThread();
+    uiThread.stopThread();
     logicThread.stopThread();
     renderThread.stopThread();
     logicThread.joinThread();

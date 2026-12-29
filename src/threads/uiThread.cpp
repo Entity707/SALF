@@ -2,11 +2,9 @@
 
 #include "thread.h"
 #include "threadProfiler.h"
-#include "SDL3/SDL_thread.h"
 #include <cstdint>
 
 void salf::thread::UIThread::loop() {
-    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
     int64_t interval = 8333333;
     int64_t targetTime = detail::getTime() + interval;
     auto& threadProfiler = ThreadProfiler::getInstance();

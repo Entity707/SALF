@@ -1,4 +1,3 @@
-#include <_time.h>
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -114,21 +113,30 @@ namespace salf::thread::detail {
 
     void spinWait(int64_t end) noexcept {
         constexpr int64_t maxHold = 10000000;
-        constexpr int64_t minMargin = 1000000;
+        constexpr int64_t minMargin = 1500000;
         constexpr int64_t maxMargin = 5000000;
-        thread_local int64_t margin = 2000000;
+        constexpr int64_t staleAfter = 1000000000;
+        thread_local int64_t margin = minMargin;
         thread_local int64_t peakLate = 0;
+        thread_local int64_t lastSleep = 0;
 
         int64_t start = getTime();
         if (start >= end) return;
+
+        if (lastSleep != 0 && start - lastSleep > staleAfter) {
+            peakLate /= 2;
+            margin = std::clamp(peakLate * 2 + 100000, minMargin, maxMargin);
+            lastSleep = start;
+        }
 
         int64_t sleepTarget = end - margin;
         if (supportsHighResTimer() && start < sleepTarget) {
             int64_t sleepDuration = std::min(sleepTarget - start, maxHold);
             highResShortSleep(sleepDuration);
+            lastSleep = start;
 
             const int64_t late = std::max<int64_t>(getTime() - (start + sleepDuration), 0);
-            peakLate = std::max(late, peakLate - (peakLate >> 8));
+            peakLate = std::max(late, peakLate - (peakLate >> 10));
             margin = std::clamp(peakLate * 2 + 100000, minMargin, maxMargin);
             return;
         }

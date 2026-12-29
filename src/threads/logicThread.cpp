@@ -1,6 +1,5 @@
 #include "logicThread.h"
 
-#include "SDL3/SDL_thread.h"
 #include "thread.h"
 #include "threadAffinity.h"
 #include "threadProfiler.h"
@@ -9,8 +8,6 @@
 
 
 void salf::thread::LogicThread::loop() {
-    reservePCore();
-    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
     int64_t interval = 75000000;
     int64_t targetTime = detail::getTime() + interval;
     auto& eventHandler = input::EventHandler::getInstance();

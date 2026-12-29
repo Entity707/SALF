@@ -5,13 +5,10 @@
 #include "thread.h"
 #include "threadAffinity.h"
 #include "threadProfiler.h"
-#include "SDL3/SDL_thread.h"
 #include "gameCore.h"
 
 
 void salf::thread::RenderThread::loop() {
-    reservePCore();
-    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
 
     ThreadProfiler& threadProfiler = ThreadProfiler::getInstance();
 
@@ -25,10 +22,10 @@ void salf::thread::RenderThread::loop() {
     // threadProfiler.setTargetFps(240);
 
     int64_t interval = 8333333;
-    threadProfiler.setTargetFps(120);
+    threadProfiler.setTargetFps(120);//on macs 2x screen hz or less makes frame timing much more consistent
 
     // int64_t interval = 16666667;
-    // threadProfiler.setTargetFps(60); //on macs 60 makes frame timing much more consistent
+    // threadProfiler.setTargetFps(60);
 
     // int64_t interval = 33333333;
     // threadProfiler.setTargetFps(30);

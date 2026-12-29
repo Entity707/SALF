@@ -1,13 +1,11 @@
 #include "pollThread.h"
 
-#include "SDL3/SDL_thread.h"
 #include "thread.h"
 #include "threadProfiler.h"
 #include "input/eventHandler.h"
 #include <cstdint>
 
 void salf::thread::PollThread::loop() {
-    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
     int64_t interval = 2000000;
     int64_t targetTime = detail::getTime() + interval;
     auto& eventHandler = input::EventHandler::getInstance();

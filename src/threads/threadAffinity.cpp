@@ -7,11 +7,15 @@
 #include <hwloc/cpukinds.h>
 #include <hwloc/bitmap.h>
 
+#include "util/log.h"
+
 namespace {
     hwloc_topology_t topology;
     hwloc_bitmap_t pCores;
     hwloc_bitmap_t eCores;
+    int sparePCores = 0;
     std::atomic_int reservedPCores{0};
+    std::atomic_int optionalPCores{0};
     std::atomic_int reservedECores{0};
     std::atomic_bool finalized{false};
 }
@@ -21,7 +25,9 @@ namespace salf::thread {
         if (topology) return;
 
         reservedPCores.store(0, std::memory_order_relaxed);
+        optionalPCores.store(0, std::memory_order_relaxed);
         reservedECores.store(0, std::memory_order_relaxed);
+        sparePCores = 0;
         finalized = false;
 
         if (hwloc_topology_init(&topology) != 0) {
@@ -68,6 +74,10 @@ namespace salf::thread {
         if (count > 0) reservedPCores.fetch_add(count, std::memory_order_relaxed);
     }
 
+    int reserveOptionalPCore() noexcept {
+        return optionalPCores.fetch_add(1, std::memory_order_relaxed);
+    }
+
     void reserveECore(int count) noexcept {
         if (count > 0) reservedECores.fetch_add(count, std::memory_order_relaxed);
     }
@@ -76,12 +86,15 @@ namespace salf::thread {
         if (!topology || finalized) return;
         int requiredPCores = reservedPCores.load(std::memory_order_relaxed);
         int requiredECores = reservedECores.load(std::memory_order_relaxed);
-
+        int availablePCores = 0;
         if (pCores) {
-            int availablePCores = hwloc_get_nbobjs_inside_cpuset_by_type(topology, pCores, HWLOC_OBJ_CORE);
-            if (requiredPCores == 0 || availablePCores < requiredPCores) {
+            availablePCores = hwloc_get_nbobjs_inside_cpuset_by_type(topology, pCores, HWLOC_OBJ_CORE);
+            if (availablePCores < requiredPCores) {
                 hwloc_bitmap_free(pCores);
                 pCores = nullptr;
+            }
+            else {
+                sparePCores = availablePCores - requiredPCores;
             }
         }
         if (eCores) {
@@ -93,6 +106,8 @@ namespace salf::thread {
         }
         finalized.store(true, std::memory_order_release);
         finalized.notify_all();
+        logInfo(util::LogType::PERFORMANCE, "affinity: {} P cores available, {} required, {} spare, P pinning {}",
+                availablePCores, requiredPCores, sparePCores, pCores ? "on" : "off");
     }
 
     void waitAndApplyPCores() noexcept {
@@ -102,6 +117,15 @@ namespace salf::thread {
             hwloc_set_cpubind(topology, pCores, HWLOC_CPUBIND_THREAD);
         }
     }
+
+    void waitAndApplyOptionalPCores(int ticket) noexcept {
+        if (!topology) return;
+        finalized.wait(false, std::memory_order_acquire);
+        if (pCores && ticket < sparePCores) {
+            hwloc_set_cpubind(topology, pCores, HWLOC_CPUBIND_THREAD);
+        }
+    }
+
 
     void waitAndApplyECores() noexcept {
         if (!topology) return;
