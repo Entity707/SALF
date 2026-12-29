@@ -3,6 +3,7 @@
 #include "moodyCamel/readerwriterqueue.h"
 #include "frozen/unordered_map.h"
 #include "absl/container/flat_hash_map.h"
+#include "threads/concurrency.h"
 
 namespace salf::input {
     struct Input;
@@ -92,7 +93,7 @@ namespace salf::input {
         bool super = false;
         float x = 0.0f;
         float y = 0.0f;
-        moodycamel::ReaderWriterQueue<Event> eventQueue;
+        thread::SPSC<Event> eventQueue;
         absl::flat_hash_map<Input, Action> inputToActionMap;
 
         //for game inputs, a vector of uint16t representing unit id's

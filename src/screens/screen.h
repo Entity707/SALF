@@ -13,6 +13,10 @@ namespace salf::screen {
         TITLE_SCREEN
     };
 
+    struct ScreenData {
+
+    };
+
     class Screen {
     private:
         ScreenStatus screenStatus = ScreenStatus::LOADING_IN;
