@@ -45,8 +45,6 @@ int salf::vk::VkManager::init() {
         vkInitFailed("create swapchain image failed");
         return -1;
     }
-
-
     Element2D rect{};
     rect.pos[0] = 1;
     rect.pos[1] = 0;
@@ -56,11 +54,31 @@ int salf::vk::VkManager::init() {
     rect.borderColor = 0x202020FF;
     rect.borderWidth = 0;
     vulkanContext->elements.push_back(rect);
+
+    std::random_device rd;
+    std::mt19937 gen(rd());
+
+    std::uniform_int_distribution<uint32_t> color_dist(0, 0xFFFFFF);
+    std::uniform_int_distribution<int> x_dist(0, 1910);
+    std::uniform_int_distribution<int> y_dist(0, 1070);
+    uint32_t num = 100000;//100k
+    vulkanContext->elements.reserve(num + 1);
+    for (long long i = 0; i < num; i++) {
+        Element2D rect{};
+        rect.pos[0] = x_dist(gen);
+        rect.pos[1] = y_dist(gen);
+        rect.size[0] = 10;
+        rect.size[1] = 10;
+        rect.color = (color_dist(gen) << 8) | 0xFF;
+        rect.borderColor = (color_dist(gen) << 8) | 0xFF;
+        rect.borderWidth = 2;
+        vulkanContext->elements.push_back(rect);
+    }
     return 0;
 }
 
 void salf::vk::VkManager::render(thread::FrameRateData& frameData) {
-    salf::vk::detail::drawFrame(*vulkanContext, frameData);
+    drawFrame(*vulkanContext, frameData);
 }
 
 void salf::vk::VkManager::vkInitFailed(char const* message) {

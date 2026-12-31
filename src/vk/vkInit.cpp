@@ -223,7 +223,6 @@ namespace {
         return 0;
     }
 
-    constexpr uint32_t MAX_ELEMENTS = 16384;
 }
 
 namespace salf::vk::detail {
@@ -242,9 +241,10 @@ namespace salf::vk::detail {
 
     int createElement2DBuffers(VulkanContext& vulkanContext) {
         for (auto& frame : vulkanContext.frames) {
-            frame.element2DSSBO = createMappedBuffer(vulkanContext.allocator, MAX_ELEMENTS * sizeof(Element2D),
+            frame.element2DSSBO = createMappedBuffer(vulkanContext.allocator, 16384 * sizeof(Element2D),
                                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
             if (!frame.element2DSSBO.buffer) return -1;
+            frame.element2DCapacity = 16384;
         }
         return 0;
     }

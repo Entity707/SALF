@@ -14,4 +14,6 @@ namespace salf::vk::detail {
     int createElement2DDescriptors(VulkanContext& vulkanContext, VkImageView atlasView);
     int createElement2DBuffers(VulkanContext & vulkanContext);
     int createAtlas(VulkanContext & vulkanContext);
+
+    AllocatedBuffer createMappedBuffer(VmaAllocator allocator, VkDeviceSize size, VkBufferUsageFlags usage);
 }

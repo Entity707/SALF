@@ -91,6 +91,7 @@ namespace salf::vk::detail {
         VkSemaphore imageAvailableSemaphore = VK_NULL_HANDLE;
         VkFence inFlightFence = VK_NULL_HANDLE;
         AllocatedBuffer element2DSSBO;
+        uint32_t element2DCapacity = 0;
         VkDescriptorSet element2DSet = VK_NULL_HANDLE;
     };
 

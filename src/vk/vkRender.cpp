@@ -19,6 +19,36 @@
 namespace {
     constexpr float uiHeight = 1080.0f;
     constexpr float uiWidth = 1920.0f;
+    uint8_t framesEmptyCounter = 0;
+
+    int recreateElement2DSSBO(salf::vk::detail::VulkanContext& vulkanContext, salf::vk::detail::FrameData& frame,
+                              uint32_t newCapacity) {
+        vmaDestroyBuffer(vulkanContext.allocator, frame.element2DSSBO.buffer, frame.element2DSSBO.allocation);
+
+        frame.element2DSSBO = salf::vk::detail::createMappedBuffer(
+            vulkanContext.allocator,
+            static_cast<VkDeviceSize>(newCapacity) * sizeof(salf::vk::Element2D),
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
+        );
+        if (!frame.element2DSSBO.buffer) return -1;
+        frame.element2DCapacity = newCapacity;
+
+        VkDescriptorBufferInfo bufferInfo = {};
+        bufferInfo.buffer = frame.element2DSSBO.buffer;
+        bufferInfo.offset = 0;
+        bufferInfo.range = VK_WHOLE_SIZE;
+
+        VkWriteDescriptorSet write = {};
+        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        write.dstSet = frame.element2DSet;
+        write.dstBinding = 0;
+        write.descriptorCount = 1;
+        write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        write.pBufferInfo = &bufferInfo;
+
+        vkUpdateDescriptorSets(vulkanContext.device, 1, &write, 0, nullptr);
+        return 0;
+    }
 }
 
 namespace salf::vk::detail {
@@ -93,7 +123,8 @@ namespace salf::vk::detail {
             {2.0f / uiWidth, 2.0f / uiHeight}, {vulkanContext.element2DAtlasWidth, vulkanContext.element2DAtlasHeight},
             vulkanContext.element2DSDFSpread
         };
-        vkCmdPushConstants(cmd, vulkanContext.element2DPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), &push);
+        vkCmdPushConstants(cmd, vulkanContext.element2DPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push),
+                           &push);
 
         vkCmdDraw(cmd, 4, elementCount, 0, 0);
 
@@ -151,10 +182,32 @@ namespace salf::vk::detail {
         if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) return -1;
         vkResetFences(vulkanContext.device, 1, &frame.inFlightFence);
 
-        const uint32_t elementCount = static_cast<uint32_t>(std::min<size_t>(vulkanContext.elements.size(), 16384));
+        const uint32_t elementCount = static_cast<uint32_t>(vulkanContext.elements.size());
+
+        if (elementCount > frame.element2DCapacity) {
+            framesEmptyCounter = 0;
+            uint32_t newCapacity = std::max(elementCount,
+                                            static_cast<uint32_t>(std::ceil(frame.element2DCapacity * 1.5)));
+
+            if (recreateElement2DSSBO(vulkanContext, frame, newCapacity) != 0) return -1;
+        }
+        else if (elementCount < frame.element2DCapacity * 0.33 && frame.element2DCapacity > 16384) {
+            framesEmptyCounter++;
+            if (framesEmptyCounter > 200) {
+                framesEmptyCounter = 0;
+                if (recreateElement2DSSBO(vulkanContext, frame,
+                                          std::max(static_cast<uint32_t>(std::ceil(frame.element2DCapacity * 0.5)),
+                                                   16384u)) != 0)
+                    return -1;
+            }
+        }
+        else {
+            framesEmptyCounter = 0;
+        }
+
         if (elementCount > 0) {
             memcpy(frame.element2DSSBO.info.pMappedData, vulkanContext.elements.data(),
-                   elementCount * sizeof(Element2D));
+                   static_cast<size_t>(elementCount) * sizeof(Element2D));
         }
 
         vkResetCommandBuffer(frame.commandBuffer, 0);
