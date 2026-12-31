@@ -4,6 +4,7 @@
 #include "frozen/unordered_map.h"
 #include "absl/container/flat_hash_map.h"
 #include "threads/concurrency.h"
+#include "threads/threadProfiler.h"
 
 namespace salf::input {
     struct Input;
@@ -73,10 +74,9 @@ namespace salf::input {
 
     class EventHandler {
     public:
-        void tick(); //call this per tick
+        void tick();
 
-        void poll(); //call this on main thread
-
+        void waitAndPoll(thread::ThreadProfiler& threadProfiler);
 
         static EventHandler& getInstance() {
             return eventHandler;
@@ -84,7 +84,7 @@ namespace salf::input {
 
     private:
         explicit EventHandler() = default;
-
+        void handleEvent(const SDL_Event& event);
         static EventHandler eventHandler;
         std::vector<Event> events;
         bool shift = false;

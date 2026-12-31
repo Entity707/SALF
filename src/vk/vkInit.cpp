@@ -263,59 +263,59 @@ namespace salf::vk::detail {
         image.extent = {(uint32_t)vulkanContext.font.width, (uint32_t)vulkanContext.font.height, 1};
         image.format = VK_FORMAT_R8G8B8A8_UNORM;
 
-        VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-        ii.imageType = VK_IMAGE_TYPE_2D;
-        ii.format = image.format;
-        ii.extent = image.extent;
-        ii.mipLevels = 1;
-        ii.arrayLayers = 1;
-        ii.samples = VK_SAMPLE_COUNT_1_BIT;
-        ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-        ii.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        VmaAllocationCreateInfo ai{};
-        ai.usage = VMA_MEMORY_USAGE_AUTO;
-        if (vmaCreateImage(vulkanContext.allocator, &ii, &ai, &image.image, &image.allocation, nullptr) != VK_SUCCESS)
+        VkImageCreateInfo imageCreateInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        imageCreateInfo.imageType = VK_IMAGE_TYPE_2D;
+        imageCreateInfo.format = image.format;
+        imageCreateInfo.extent = image.extent;
+        imageCreateInfo.mipLevels = 1;
+        imageCreateInfo.arrayLayers = 1;
+        imageCreateInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+        imageCreateInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+        imageCreateInfo.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        imageCreateInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        VmaAllocationCreateInfo allocationCreateInfo{};
+        allocationCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
+        if (vmaCreateImage(vulkanContext.allocator, &imageCreateInfo, &allocationCreateInfo, &image.image, &image.allocation, nullptr) != VK_SUCCESS)
             return -1;
 
-        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-        vi.image = image.image;
-        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
-        vi.format = image.format;
-        vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        if (vkCreateImageView(vulkanContext.device, &vi, nullptr, &image.imageView) != VK_SUCCESS) return -1;
+        VkImageViewCreateInfo imageViewCreateInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        imageViewCreateInfo.image = image.image;
+        imageViewCreateInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        imageViewCreateInfo.format = image.format;
+        imageViewCreateInfo.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        if (vkCreateImageView(vulkanContext.device, &imageViewCreateInfo, nullptr, &image.imageView) != VK_SUCCESS) return -1;
 
         // staging
         const VkDeviceSize bytes = vulkanContext.font.rgba.size();
         AllocatedBuffer staging = createMappedBuffer(vulkanContext.allocator, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         memcpy(staging.info.pMappedData, vulkanContext.font.rgba.data(), bytes);
 
-        VkCommandBufferAllocateInfo ci{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-        ci.commandPool = vulkanContext.frames[0].commandPool;
-        ci.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        ci.commandBufferCount = 1;
+        VkCommandBufferAllocateInfo commandBufferAllocateInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+        commandBufferAllocateInfo.commandPool = vulkanContext.frames[0].commandPool;
+        commandBufferAllocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        commandBufferAllocateInfo.commandBufferCount = 1;
         VkCommandBuffer cmd;
-        vkAllocateCommandBuffers(vulkanContext.device, &ci, &cmd);
-        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        vkBeginCommandBuffer(cmd, &bi);
+        vkAllocateCommandBuffers(vulkanContext.device, &commandBufferAllocateInfo, &cmd);
+        VkCommandBufferBeginInfo commandBufferBeginInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        commandBufferBeginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        vkBeginCommandBuffer(cmd, &commandBufferBeginInfo);
 
         auto barrier = [&](VkImageLayout from, VkImageLayout to, VkPipelineStageFlags2 srcS, VkAccessFlags2 srcA,
                            VkPipelineStageFlags2 dstS, VkAccessFlags2 dstA) {
-            VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
-            b.srcStageMask = srcS;
-            b.srcAccessMask = srcA;
-            b.dstStageMask = dstS;
-            b.dstAccessMask = dstA;
-            b.oldLayout = from;
-            b.newLayout = to;
-            b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            b.image = image.image;
-            b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-            VkDependencyInfo d{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
-            d.imageMemoryBarrierCount = 1;
-            d.pImageMemoryBarriers = &b;
-            vkCmdPipelineBarrier2(cmd, &d);
+            VkImageMemoryBarrier2 imageMemoryBarrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
+            imageMemoryBarrier.srcStageMask = srcS;
+            imageMemoryBarrier.srcAccessMask = srcA;
+            imageMemoryBarrier.dstStageMask = dstS;
+            imageMemoryBarrier.dstAccessMask = dstA;
+            imageMemoryBarrier.oldLayout = from;
+            imageMemoryBarrier.newLayout = to;
+            imageMemoryBarrier.srcQueueFamilyIndex = imageMemoryBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            imageMemoryBarrier.image = image.image;
+            imageMemoryBarrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            VkDependencyInfo dependencyInfo{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+            dependencyInfo.imageMemoryBarrierCount = 1;
+            dependencyInfo.pImageMemoryBarriers = &imageMemoryBarrier;
+            vkCmdPipelineBarrier2(cmd, &dependencyInfo);
         };
         barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                 VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
@@ -330,12 +330,12 @@ namespace salf::vk::detail {
                 VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
         vkEndCommandBuffer(cmd);
 
-        VkCommandBufferSubmitInfo cs{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
-        cs.commandBuffer = cmd;
-        VkSubmitInfo2 si{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
-        si.commandBufferInfoCount = 1;
-        si.pCommandBufferInfos = &cs;
-        vkQueueSubmit2(vulkanContext.graphicsQueue, 1, &si, VK_NULL_HANDLE);
+        VkCommandBufferSubmitInfo commandBufferSubmitInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
+        commandBufferSubmitInfo.commandBuffer = cmd;
+        VkSubmitInfo2 submitInfo{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+        submitInfo.commandBufferInfoCount = 1;
+        submitInfo.pCommandBufferInfos = &commandBufferSubmitInfo;
+        vkQueueSubmit2(vulkanContext.graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
         vkQueueWaitIdle(vulkanContext.graphicsQueue);
 
         vkFreeCommandBuffers(vulkanContext.device, vulkanContext.frames[0].commandPool, 1, &cmd);

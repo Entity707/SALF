@@ -1,0 +1,15 @@
+planned AntiAliasing methods support(not listed is no support):
+MSAA: built in Vulkan
+SSAA: just use Vulkan
+FXAA: https://gist.github.com/jwoolston/c96c22473110c9924d831cebb5f2cdb4
+SMAA: https://github.com/iryoku/smaa
+TAA: https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK(same as FSR)
+A2C/ATOC: built in Vulkan
+CMAA2: https://github.com/GameTechDev/CMAA2
+DLAA: https://github.com/NVIDIA-RTX/Streamline/releases
+XeSS native: https://github.com/intel/xess/releases
+FSR: https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK(same as TAA)
+TSSAA:do it in Vulkan
+OGSSAA: Do it in Vulkan
+HSAA:do it in Vulkan
+NFAA: d0 it in Vulkan

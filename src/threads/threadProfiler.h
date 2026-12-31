@@ -99,6 +99,7 @@ namespace salf::thread {
         // the oldest entry is younger than 10 seconds
         constexpr int64_t HARD_AGE_CAP_NS = 20000000000LL;
         constexpr int64_t SOFT_AGE_CAP_NS = 10000000000LL;
+        constexpr int64_t EVENT_AGE_CAP_NS = 6000000000LL;
         constexpr int MAX_ENTRIES = 20000;
 
         constexpr double targetTps = 13.3333;
@@ -169,7 +170,7 @@ namespace salf::thread {
             std::vector<int64_t> works;
 
             void add(int64_t end, int64_t interval, int64_t work);
-            void evict(int64_t referenceTime);
+            void evict(int64_t referenceTime, int64_t maxAge);
             [[nodiscard]] std::size_t recentStart(int64_t referenceTime) const;
             void clear();
         };
@@ -199,7 +200,7 @@ namespace salf::thread {
             void drain(int64_t& latestTime);
 
             void evict(int64_t referenceTime) {
-                series.evict(referenceTime);
+                series.evict(referenceTime, config.eventDriven ? EVENT_AGE_CAP_NS : HARD_AGE_CAP_NS);
             }
 
             void refreshTails();

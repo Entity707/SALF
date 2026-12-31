@@ -66,9 +66,9 @@ namespace {
         if (times.empty()) return;
         logInfo(
             salf::util::LogType::PERFORMANCE,
-            "{}: {} events, avg {:.3f} ms, max {:.3f} ms ({:.0f} in last second)",
-            name, times.size(), snapshot.metricTime,
-            *std::max_element(times.begin(), times.end()) / 1e6, snapshot.metric);
+            "{}: {:.0f} events in last second, last {:.3f} ms, avg {:.3f} ms, max {:.3f} ms",
+            name, snapshot.metric, times.back() / 1e6, snapshot.metricTime,
+            *std::max_element(times.begin(), times.end()) / 1e6);
     }
 
     Metric summarize(const std::vector<int64_t>& ends, const std::vector<int64_t>& values, size_t from,
@@ -117,12 +117,12 @@ void salf::thread::detail::Series::add(int64_t end, int64_t interval, int64_t wo
     works.push_back(work);
 }
 
-void salf::thread::detail::Series::evict(int64_t referenceTime) {
+void salf::thread::detail::Series::evict(int64_t referenceTime, int64_t maxAge) {
     const size_t entryCount = ends.size();
     size_t evictCount = 0;
     while (evictCount < entryCount) {
         const int64_t age = referenceTime - ends[evictCount];
-        const bool tooOld = age > HARD_AGE_CAP_NS;
+        const bool tooOld = age > maxAge;
         const bool overflow = entryCount - evictCount > MAX_ENTRIES && age > SOFT_AGE_CAP_NS;
         if (!tooOld && !overflow) break;
         evictCount++;

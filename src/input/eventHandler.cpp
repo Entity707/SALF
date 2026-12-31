@@ -8,6 +8,9 @@
 #include "SDL3/SDL_events.h"
 #include <cstdint>
 
+#include "threads/thread.h"
+#include "threads/threadProfiler.h"
+
 
 namespace {
     //defined at compile time, will be extended as functionality increases
@@ -64,24 +67,35 @@ namespace {
 
 salf::input::EventHandler salf::input::EventHandler::eventHandler;
 
-void salf::input::EventHandler::poll() {
-    SDL_Event event;
-    while (SDL_PollEvent(&event)) {
-        Input input{shift, control, alt, super, x, y, generateButton(event), generateTags(event)};
-        Action action = Action::NONE;
-        if (auto eventIterator = eventToActionMap.find(event.type); eventIterator != eventToActionMap.end()) {
-            action = eventIterator->second;
-        }
-        else if (auto inputIterator = inputToActionMap.find(input); inputIterator != inputToActionMap.end()) {
-            action = inputIterator->second;
-        }
+void salf::input::EventHandler::handleEvent(const SDL_Event& event) {
+    Input input{shift, control, alt, super, x, y, generateButton(event), generateTags(event)};
+    Action action = Action::NONE;
 
-        eventQueue.enqueue(Event{action, input, {}});
+    if (auto eventIterator = eventToActionMap.find(event.type); eventIterator != eventToActionMap.end()) {
+        action = eventIterator->second;
+    } else if (auto inputIterator = inputToActionMap.find(input); inputIterator != inputToActionMap.end()) {
+        action = inputIterator->second;
+    }
+
+    eventQueue.enqueue(Event{action, input, {}});
+}
+
+void salf::input::EventHandler::waitAndPoll(thread::ThreadProfiler& threadProfiler) {
+    SDL_Event event;
+    if (SDL_WaitEventTimeout(&event, 10)) {
+        int64_t startTime = thread::detail::getTime();
+        handleEvent(event);
+        threadProfiler.submitPollData(thread::PollRateData{startTime, thread::detail::getTime()});
+        while (SDL_PollEvent(&event)) {
+            startTime = thread::detail::getTime();
+            handleEvent(event);
+            threadProfiler.submitPollData(thread::PollRateData{startTime, thread::detail::getTime()});
+        }
     }
 }
 
 void salf::input::EventHandler::tick() {
-    events.reserve(eventQueue.size_approx());
+    events.clear();
 
     while (Event* event = eventQueue.peek()) {
         events.emplace_back(*event);
