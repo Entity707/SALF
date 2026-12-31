@@ -51,12 +51,8 @@ namespace salf::input {
         }
 
         bool operator==(const Input& other) const {
-            return shift == other.shift &&
-                control == other.control &&
-                alt == other.alt &&
-                super == other.super &&
-                button == other.button &&
-                tags == other.tags;
+            return shift == other.shift && control == other.control && alt == other.alt && super == other.super &&
+                button == other.button && tags == other.tags;
         }
     };
 

@@ -25,11 +25,10 @@ namespace {
                               uint32_t newCapacity) {
         vmaDestroyBuffer(vulkanContext.allocator, frame.element2DSSBO.buffer, frame.element2DSSBO.allocation);
 
-        frame.element2DSSBO = salf::vk::detail::createMappedBuffer(
-            vulkanContext.allocator,
-            static_cast<VkDeviceSize>(newCapacity) * sizeof(salf::vk::Element2D),
-            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
-        );
+        frame.element2DSSBO = salf::vk::detail::createMappedBuffer(vulkanContext.allocator,
+                                                                   static_cast<VkDeviceSize>(newCapacity) * sizeof(
+                                                                       salf::vk::Element2D),
+                                                                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
         if (!frame.element2DSSBO.buffer) return -1;
         frame.element2DCapacity = newCapacity;
 
@@ -178,7 +177,10 @@ namespace salf::vk::detail {
                                                 frame.imageAvailableSemaphore, VK_NULL_HANDLE, &imageIndex);
         auto t2 = thread::detail::getTime();
         frameData.acquire = t2 - t1;
-        if (result == VK_ERROR_OUT_OF_DATE_KHR) return recreateSwapchain(vulkanContext, frameData);
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+            return recreateSwapchain(vulkanContext, frameData);
+
+        }
         if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) return -1;
         vkResetFences(vulkanContext.device, 1, &frame.inFlightFence);
 
@@ -190,18 +192,15 @@ namespace salf::vk::detail {
                                             static_cast<uint32_t>(std::ceil(frame.element2DCapacity * 1.5)));
 
             if (recreateElement2DSSBO(vulkanContext, frame, newCapacity) != 0) return -1;
-        }
-        else if (elementCount < frame.element2DCapacity * 0.33 && frame.element2DCapacity > 16384) {
+        } else if (elementCount < frame.element2DCapacity * 0.33 && frame.element2DCapacity > 16384) {
             framesEmptyCounter++;
             if (framesEmptyCounter > 200) {
                 framesEmptyCounter = 0;
                 if (recreateElement2DSSBO(vulkanContext, frame,
                                           std::max(static_cast<uint32_t>(std::ceil(frame.element2DCapacity * 0.5)),
-                                                   16384u)) != 0)
-                    return -1;
+                                                   16384u)) != 0) return -1;
             }
-        }
-        else {
+        } else {
             framesEmptyCounter = 0;
         }
 
@@ -251,9 +250,19 @@ namespace salf::vk::detail {
         frameData.present = t5 - t4;
 
         vulkanContext.frameNumber++;
-        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
-            return recreateSwapchain(
-                vulkanContext, frameData);
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+            return recreateSwapchain(vulkanContext, frameData);
+        }
+        if (result == VK_SUBOPTIMAL_KHR) {
+
+            VkSurfaceCapabilitiesKHR caps;
+            vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vulkanContext.physicalDevice, vulkanContext.surface, &caps);
+            if (caps.currentExtent.width != vulkanContext.swapchain.swapchain.extent.width || caps.currentExtent.height
+                != vulkanContext.swapchain.swapchain.extent.height) {
+                return recreateSwapchain(vulkanContext, frameData);
+            }
+            return 0;
+        }
         return result == VK_SUCCESS ? 0 : -1;
     }
 }

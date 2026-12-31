@@ -103,8 +103,7 @@ namespace {
     int createGraphicsPipeline2D(salf::vk::detail::VulkanContext& vulkanContext,
                                  salf::vk::GraphicsPipeline graphicsPipeline, bool isTop) {
         if (vulkanContext.element2DPipelineLayout == VK_NULL_HANDLE && createElement2DPipelineLayout(vulkanContext) !=
-            0)
-            return -1;
+            0) return -1;
 
         const VkFormat colorFormat = isTop
                                          ? vulkanContext.swapchain.swapchain.image_format
@@ -115,11 +114,9 @@ namespace {
 
         const int idx = static_cast<int>(graphicsPipeline);
         VkShaderModule vertModule = salf::vk::detail::createShaderModule(
-            vulkanContext, salf::vk::graphicsShaderFiles[idx][0],
-            shaderc_vertex_shader);
+            vulkanContext, salf::vk::graphicsShaderFiles[idx][0], shaderc_vertex_shader);
         VkShaderModule fragModule = salf::vk::detail::createShaderModule(
-            vulkanContext, salf::vk::graphicsShaderFiles[idx][1],
-            shaderc_fragment_shader);
+            vulkanContext, salf::vk::graphicsShaderFiles[idx][1], shaderc_fragment_shader);
 
         VkSpecializationMapEntry specEntry = {0, 0, sizeof(VkBool32)};
         VkSpecializationInfo specInfo = {1, &specEntry, sizeof(VkBool32), &convertToLinear};
@@ -171,8 +168,8 @@ namespace {
         blendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         blendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
         blendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
-        blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-            VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+        blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT
+            | VK_COLOR_COMPONENT_A_BIT;
 
         VkPipelineColorBlendStateCreateInfo colorBlend = {};
         colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
@@ -222,7 +219,6 @@ namespace {
         vulkanContext.graphicsPipelines.push_back(pipeline);
         return 0;
     }
-
 }
 
 namespace salf::vk::detail {
@@ -275,15 +271,16 @@ namespace salf::vk::detail {
         imageCreateInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         VmaAllocationCreateInfo allocationCreateInfo{};
         allocationCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
-        if (vmaCreateImage(vulkanContext.allocator, &imageCreateInfo, &allocationCreateInfo, &image.image, &image.allocation, nullptr) != VK_SUCCESS)
-            return -1;
+        if (vmaCreateImage(vulkanContext.allocator, &imageCreateInfo, &allocationCreateInfo, &image.image,
+                           &image.allocation, nullptr) != VK_SUCCESS) return -1;
 
         VkImageViewCreateInfo imageViewCreateInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         imageViewCreateInfo.image = image.image;
         imageViewCreateInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
         imageViewCreateInfo.format = image.format;
         imageViewCreateInfo.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        if (vkCreateImageView(vulkanContext.device, &imageViewCreateInfo, nullptr, &image.imageView) != VK_SUCCESS) return -1;
+        if (vkCreateImageView(vulkanContext.device, &imageViewCreateInfo, nullptr, &image.imageView) != VK_SUCCESS)
+            return -1;
 
         // staging
         const VkDeviceSize bytes = vulkanContext.font.rgba.size();
@@ -317,8 +314,8 @@ namespace salf::vk::detail {
             dependencyInfo.pImageMemoryBarriers = &imageMemoryBarrier;
             vkCmdPipelineBarrier2(cmd, &dependencyInfo);
         };
-        barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0,
+                VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
 
         VkBufferImageCopy region{};
         region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
@@ -326,8 +323,8 @@ namespace salf::vk::detail {
         vkCmdCopyBufferToImage(cmd, staging.buffer, image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
         barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+                VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
         vkEndCommandBuffer(cmd);
 
         VkCommandBufferSubmitInfo commandBufferSubmitInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
@@ -400,7 +397,8 @@ namespace salf::vk::detail {
                                                 set_desired_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR).
                                                 add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR).
                                                 add_fallback_present_mode(VK_PRESENT_MODE_FIFO_LATEST_READY_KHR).
-                                                add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR).build();
+                                                add_fallback_present_mode(
+                                                    VK_PRESENT_MODE_FIFO_KHR).build();
         if (!swapchainReturn) {
             util::logError(
                 (swapchainReturn.error().message() + " " + string_VkResult(swapchainReturn.vk_result())).c_str());
@@ -468,8 +466,8 @@ namespace salf::vk::detail {
             }
 
             if (vkCreateSemaphore(vulkanContext.device, &semaphore_info, nullptr, &frame.imageAvailableSemaphore) !=
-                VK_SUCCESS ||
-                vkCreateFence(vulkanContext.device, &fence_info, nullptr, &frame.inFlightFence) != VK_SUCCESS) {
+                VK_SUCCESS || vkCreateFence(vulkanContext.device, &fence_info, nullptr, &frame.inFlightFence) !=
+                VK_SUCCESS) {
                 util::logError("failed to create sync objects");
                 return -1;
             }
@@ -496,8 +494,7 @@ namespace salf::vk::detail {
             VkSemaphoreCreateInfo semaphoreInfo = {};
             semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
             if (vkCreateSemaphore(vulkanContext.device, &semaphoreInfo, nullptr,
-                                  &swapchainContext.images[i].renderFinishedSemaphore) !=
-                VK_SUCCESS) {
+                                  &swapchainContext.images[i].renderFinishedSemaphore) != VK_SUCCESS) {
                 util::logError("failed to create sync objects");
                 return -1;
             }

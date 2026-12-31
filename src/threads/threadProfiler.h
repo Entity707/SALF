@@ -112,11 +112,8 @@ namespace salf::thread {
         };
 
         inline constexpr Stage<FrameRateData> FRAME_STAGES[] = {
-            {"fence", &FrameRateData::fence},
-            {"acquire", &FrameRateData::acquire},
-            {"record", &FrameRateData::record},
-            {"submit", &FrameRateData::submit},
-            {"present", &FrameRateData::present},
+            {"fence", &FrameRateData::fence}, {"acquire", &FrameRateData::acquire}, {"record", &FrameRateData::record},
+            {"submit", &FrameRateData::submit}, {"present", &FrameRateData::present},
             {"swapchain", &FrameRateData::swapchain},
         };
 

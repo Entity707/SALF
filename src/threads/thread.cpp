@@ -42,19 +42,14 @@ namespace {
     bool supportsHighResTimer() noexcept {
 #if defined(_WIN32)
         static const bool supported = []() noexcept {
-            HANDLE h = CreateWaitableTimerExW(
-                nullptr,
-                nullptr,
-                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                TIMER_ALL_ACCESS
-            );
+            HANDLE h = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                              TIMER_ALL_ACCESS);
             if (h) {
                 CloseHandle(h);
                 return true;
             }
             return false;
-        }();
-        return supported;
+        }(); return supported;
 #else
         return true;
 #endif
@@ -67,21 +62,14 @@ namespace {
             HANDLE handle = nullptr;
 
             ThreadTimer() noexcept {
-                handle = CreateWaitableTimerExW(
-                    nullptr,
-                    nullptr,
-                    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                    TIMER_ALL_ACCESS
-                );
+                handle = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                                TIMER_ALL_ACCESS);
             }
 
             ~ThreadTimer() noexcept {
                 if (handle) CloseHandle(handle);
             }
-        };
-
-        thread_local ThreadTimer timer;
-        if (timer.handle) {
+        }; thread_local ThreadTimer timer; if (timer.handle) {
             LARGE_INTEGER dueTime{};
             dueTime.QuadPart = -(nanoseconds / 100);
             if (dueTime.QuadPart == 0) dueTime.QuadPart = -1;
@@ -91,10 +79,8 @@ namespace {
             }
         }
 #elif defined(__linux__)
-        timespec req{};
-        req.tv_sec = nanoseconds / 1000000000;
-        req.tv_nsec = nanoseconds % 1000000000;
-        clock_nanosleep(CLOCK_MONOTONIC, 0, &req, nullptr);
+        timespec req{}; req.tv_sec = nanoseconds / 1000000000; req.tv_nsec = nanoseconds % 1000000000; clock_nanosleep(
+            CLOCK_MONOTONIC, 0, &req, nullptr);
 #else
         timespec req{};
         req.tv_sec = nanoseconds / 1000000000;
@@ -106,9 +92,8 @@ namespace {
 
 namespace salf::thread::detail {
     int64_t getTime() noexcept {
-        return std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::steady_clock::now().time_since_epoch()
-        ).count();
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count();
     }
 
     void spinWait(int64_t end) noexcept {

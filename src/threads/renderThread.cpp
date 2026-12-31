@@ -9,7 +9,6 @@
 
 
 void salf::thread::RenderThread::loop() {
-
     ThreadProfiler& threadProfiler = ThreadProfiler::getInstance();
 
     // int64_t interval = 0;
@@ -22,7 +21,7 @@ void salf::thread::RenderThread::loop() {
     // threadProfiler.setTargetFps(240);
 
     int64_t interval = 8333333;
-    threadProfiler.setTargetFps(120);//on macs 2x screen hz or less makes frame timing much more consistent
+    threadProfiler.setTargetFps(120); //on macs 2x screen hz or less makes frame timing much more consistent
 
     // int64_t interval = 16666667;
     // threadProfiler.setTargetFps(60);

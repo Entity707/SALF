@@ -38,9 +38,9 @@ bool salf::vk::buildFontAtlas(FontAtlas& out, const std::string& ttfPath) {
         int glyphOffsetX = 0;
         int glyphOffsetY = 0;
 
-        unsigned char* distanceFieldBitmap = stbtt_GetCodepointSDF(
-            &info, scale, codepoint, pad, 128, 128.0f / static_cast<float>(pad),
-            &glyphWidth, &glyphHeight, &glyphOffsetX, &glyphOffsetY);
+        unsigned char* distanceFieldBitmap = stbtt_GetCodepointSDF(&info, scale, codepoint, pad, 128,
+                                                                   128.0f / static_cast<float>(pad), &glyphWidth,
+                                                                   &glyphHeight, &glyphOffsetX, &glyphOffsetY);
         int advanceWidth = 0;
         int leftSideBearing = 0;
         stbtt_GetCodepointHMetrics(&info, codepoint, &advanceWidth, &leftSideBearing);

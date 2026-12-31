@@ -29,14 +29,12 @@ namespace salf::util {
 
 
     void logInfo(LogType type, char const* message, auto&&... args) {
-        quill::info(detail::getLogger(), "{}{}",
-                    detail::getLogTypeString(type),
+        quill::info(detail::getLogger(), "{}{}", detail::getLogTypeString(type),
                     detail::formatLog(message, std::forward<decltype(args)>(args)...));
     }
 
     void logWarning(LogType type, char const* message, auto&&... args) {
-        quill::warning(detail::getLogger(), "{}{}",
-                       detail::getLogTypeString(type),
+        quill::warning(detail::getLogger(), "{}{}", detail::getLogTypeString(type),
                        detail::formatLog(message, std::forward<decltype(args)>(args)...));
     }
 

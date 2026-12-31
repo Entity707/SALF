@@ -21,12 +21,10 @@ void salf::thread::LogicThread::loop() {
             //TODO: logic
             targetTime += interval;
             int64_t time = detail::getTime();
-            if (time > targetTime + interval*20) {
-                targetTime = time - interval*20;
+            if (time > targetTime + interval * 20) {
+                targetTime = time - interval * 20;
             }
-            threadProfiler.submitTickData(TickRateData{
-                startTime, time
-            });
+            threadProfiler.submitTickData(TickRateData{startTime, time});
         }
 
         detail::spinWait(targetTime);

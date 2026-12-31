@@ -26,16 +26,13 @@ namespace {
     }
 
     void logMetric(std::string_view name, std::string_view rateName, salf::thread::Metric snapshot) {
-        salf::util::logInfo(
-            salf::util::LogType::PERFORMANCE,
-            "{}: {:.3f} {} (1% low:{:.3f} 0.1% low:{:.3f} 95th percentile:{:.3f} 99th percentile:{:.3f}) {:.3f} ms (1% low:{:.3f} 0.1% low:{:.3f} 95th percentile:{:.3f} 99th percentile:{:.3f}) {:.3f}% of budget (1% low:{:.3f}% 0.1% low:{:.3f}% 95th percentile:{:.3f}% 99th percentile:{:.3f}%)",
-            name,
-            snapshot.metric, rateName, snapshot.metric1, snapshot.metric01, snapshot.metric95,
-            snapshot.metric99,
-            snapshot.metricTime, snapshot.metricTime1, snapshot.metricTime01, snapshot.metricTime95,
-            snapshot.metricTime99,
-            snapshot.percentBudget, snapshot.percentBudget1, snapshot.percentBudget01, snapshot.percentBudget95,
-            snapshot.percentBudget99);
+        salf::util::logInfo(salf::util::LogType::PERFORMANCE,
+                            "{}: {:.3f} {} (1% low:{:.3f} 0.1% low:{:.3f} 95th percentile:{:.3f} 99th percentile:{:.3f}) {:.3f} ms (1% low:{:.3f} 0.1% low:{:.3f} 95th percentile:{:.3f} 99th percentile:{:.3f}) {:.3f}% of budget (1% low:{:.3f}% 0.1% low:{:.3f}% 95th percentile:{:.3f}% 99th percentile:{:.3f}%)",
+                            name, snapshot.metric, rateName, snapshot.metric1, snapshot.metric01, snapshot.metric95,
+                            snapshot.metric99, snapshot.metricTime, snapshot.metricTime1, snapshot.metricTime01,
+                            snapshot.metricTime95, snapshot.metricTime99, snapshot.percentBudget,
+                            snapshot.percentBudget1, snapshot.percentBudget01, snapshot.percentBudget95,
+                            snapshot.percentBudget99);
     }
 
     double averageTail(const std::vector<int64_t>& sorted, double percentileCutoff) {
@@ -55,8 +52,7 @@ namespace {
         std::sort(sortBuffer.begin(), sortBuffer.end());
 
         return Tail{
-            averageTail(sortBuffer, 0.99),
-            averageTail(sortBuffer, 0.999),
+            averageTail(sortBuffer, 0.99), averageTail(sortBuffer, 0.999),
             static_cast<double>(sortBuffer[static_cast<size_t>(static_cast<double>(count) * 0.95)]),
             static_cast<double>(sortBuffer[static_cast<size_t>(static_cast<double>(count) * 0.99)])
         };
@@ -64,11 +60,9 @@ namespace {
 
     void logEventMetric(std::string_view name, const std::vector<int64_t>& times, const Metric& snapshot) {
         if (times.empty()) return;
-        logInfo(
-            salf::util::LogType::PERFORMANCE,
-            "{}: {:.0f} events in last second, last {:.3f} ms, avg {:.3f} ms, max {:.3f} ms",
-            name, snapshot.metric, times.back() / 1e6, snapshot.metricTime,
-            *std::max_element(times.begin(), times.end()) / 1e6);
+        logInfo(salf::util::LogType::PERFORMANCE,
+                "{}: {:.0f} events in last second, last {:.3f} ms, avg {:.3f} ms, max {:.3f} ms", name, snapshot.metric,
+                times.back() / 1e6, snapshot.metricTime, *std::max_element(times.begin(), times.end()) / 1e6);
     }
 
     Metric summarize(const std::vector<int64_t>& ends, const std::vector<int64_t>& values, size_t from,
@@ -96,17 +90,10 @@ namespace {
         const double budgetMs = targetRate > 0 ? 1000.0 / targetRate : 0;
 
         return Metric{
-            rate,
-            toPerSecond(tail.low1Percent),
-            toPerSecond(tail.low01Percent),
-            toPerSecond(tail.percentile95),
-            toPerSecond(tail.percentile99),
-            averageMs, low1PercentMs, low01PercentMs, percentile95Ms, percentile99Ms,
-            percentOf(averageMs, budgetMs),
-            percentOf(low1PercentMs, budgetMs),
-            percentOf(low01PercentMs, budgetMs),
-            percentOf(percentile95Ms, budgetMs),
-            percentOf(percentile99Ms, budgetMs)
+            rate, toPerSecond(tail.low1Percent), toPerSecond(tail.low01Percent), toPerSecond(tail.percentile95),
+            toPerSecond(tail.percentile99), averageMs, low1PercentMs, low01PercentMs, percentile95Ms, percentile99Ms,
+            percentOf(averageMs, budgetMs), percentOf(low1PercentMs, budgetMs), percentOf(low01PercentMs, budgetMs),
+            percentOf(percentile95Ms, budgetMs), percentOf(percentile99Ms, budgetMs)
         };
     }
 }
@@ -148,9 +135,7 @@ void salf::thread::detail::Series::clear() {
 }
 
 salf::thread::detail::Channel::Channel(ChannelConfig config)
-    : config(std::move(config)),
-      targetRate(this->config.targetRate),
-      stageSamples(this->config.stageNames.size()),
+    : config(std::move(config)), targetRate(this->config.targetRate), stageSamples(this->config.stageNames.size()),
       stageFractionSums(this->config.stageNames.size()) {}
 
 void salf::thread::detail::Channel::drain(int64_t& latestTime) {
@@ -237,16 +222,15 @@ void salf::thread::detail::Channel::logStagesAndReset() {
         }
         double sum = 0;
         for (int64_t sample : samples) sum += sample;
-        logInfo(
-            util::LogType::PERFORMANCE, "{}: avg {:.3f} ms ({:.3f}% of {}) p99 {:.3f} ms max {:.3f} ms",
-            config.stageNames[i], sum / samples.size() / 1e6, fractionSum / samples.size() * 100.0, config.name,
-            samples[static_cast<size_t>(samples.size() * 0.99)] / 1e6, samples.back() / 1e6);
+        logInfo(util::LogType::PERFORMANCE, "{}: avg {:.3f} ms ({:.3f}% of {}) p99 {:.3f} ms max {:.3f} ms",
+                config.stageNames[i], sum / samples.size() / 1e6, fractionSum / samples.size() * 100.0, config.name,
+                samples[static_cast<size_t>(samples.size() * 0.99)] / 1e6, samples.back() / 1e6);
         samples.clear();
     }
 
     if (!config.trackSpikes) return;
-    logInfo(util::LogType::PERFORMANCE, "{} Spikes: {} minor, {} severe, worst frame {:.3f} ms",
-            config.name, spikeCount, severeSpikeCount, worst / 1e6);
+    logInfo(util::LogType::PERFORMANCE, "{} Spikes: {} minor, {} severe, worst frame {:.3f} ms", config.name,
+            spikeCount, severeSpikeCount, worst / 1e6);
     resetSpikes();
 }
 
@@ -354,26 +338,25 @@ salf::thread::Metrics salf::thread::ThreadProfiler::getMetrics() {
 }
 
 void salf::thread::ThreadProfiler::submitFrameData(const FrameRateData& frameData) {
-    channels[detail::FRAME_CHANNEL].submit(
-        makeSample(frameData, frameData.frameStart, frameData.frameEnd, detail::FRAME_STAGES));
+    channels[detail::FRAME_CHANNEL].submit(makeSample(frameData, frameData.frameStart, frameData.frameEnd,
+                                                      detail::FRAME_STAGES));
     scheduleCalculationIfDue();
 }
 
 void salf::thread::ThreadProfiler::submitTickData(const TickRateData& tickData) {
-    channels[detail::TICK_CHANNEL].submit(
-        makeSample(tickData, tickData.tickStart, tickData.tickEnd, detail::TICK_STAGES));
+    channels[detail::TICK_CHANNEL].submit(makeSample(tickData, tickData.tickStart, tickData.tickEnd,
+                                                     detail::TICK_STAGES));
     scheduleCalculationIfDue();
 }
 
 void salf::thread::ThreadProfiler::submitPollData(const PollRateData& pollData) {
-    channels[detail::POLL_CHANNEL].submit(
-        makeSample(pollData, pollData.pollStart, pollData.pollEnd, detail::POLL_STAGES));
+    channels[detail::POLL_CHANNEL].submit(makeSample(pollData, pollData.pollStart, pollData.pollEnd,
+                                                     detail::POLL_STAGES));
     scheduleCalculationIfDue();
 }
 
 void salf::thread::ThreadProfiler::submitUIData(const UIRateData& uiData) {
-    channels[detail::UI_CHANNEL].submit(
-        makeSample(uiData, uiData.uiStart, uiData.uiEnd, detail::UI_STAGES));
+    channels[detail::UI_CHANNEL].submit(makeSample(uiData, uiData.uiStart, uiData.uiEnd, detail::UI_STAGES));
     scheduleCalculationIfDue();
 }
 

@@ -13,9 +13,7 @@ namespace salf::screen {
         TITLE_SCREEN
     };
 
-    struct ScreenData {
-
-    };
+    struct ScreenData {};
 
     class Screen {
     private:

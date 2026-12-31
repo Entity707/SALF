@@ -55,8 +55,7 @@ namespace salf::thread {
                     hwloc_bitmap_free(pCores);
                     pCores = nullptr;
                 }
-            }
-            else {
+            } else {
                 if (eCores) {
                     hwloc_bitmap_free(eCores);
                     eCores = nullptr;
@@ -92,8 +91,7 @@ namespace salf::thread {
             if (availablePCores < requiredPCores) {
                 hwloc_bitmap_free(pCores);
                 pCores = nullptr;
-            }
-            else {
+            } else {
                 sparePCores = availablePCores - requiredPCores;
             }
         }

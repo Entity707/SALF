@@ -61,7 +61,7 @@ int salf::vk::VkManager::init() {
     std::uniform_int_distribution<uint32_t> color_dist(0, 0xFFFFFF);
     std::uniform_int_distribution<int> x_dist(0, 1910);
     std::uniform_int_distribution<int> y_dist(0, 1070);
-    uint32_t num = 100000;//100k
+    uint32_t num = 100000; //100k
     vulkanContext->elements.reserve(num + 1);
     for (long long i = 0; i < num; i++) {
         Element2D rect{};

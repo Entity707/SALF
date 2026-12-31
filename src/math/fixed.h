@@ -5,8 +5,7 @@
 #include <cstdint>
 
 namespace salf {
-    template <typename Type>
-    concept whole_number = std::integral<Type> && !std::same_as<Type, bool>;
+    template <typename Type> concept whole_number = std::integral<Type> && !std::same_as<Type, bool>;
 
     struct fix_t {
         //24.8
@@ -504,10 +503,7 @@ namespace salf {
         }
 
         [[nodiscard]] constexpr angle_t2 rotateToward(angle_t2 target, uint16_t maxStep) const noexcept {
-            return {
-                value1.rotateToward(target.value1, maxStep),
-                value2.rotateToward(target.value2, maxStep)
-            };
+            return {value1.rotateToward(target.value1, maxStep), value2.rotateToward(target.value2, maxStep)};
         }
 
         constexpr auto operator<=>(const angle_t2&) const = default;

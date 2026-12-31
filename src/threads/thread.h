@@ -23,8 +23,7 @@ namespace salf::thread {
 
     class Thread {
     public:
-        explicit Thread(
-            CorePreference preference = CorePreference::None) noexcept : corePreference(preference) {}
+        explicit Thread(CorePreference preference = CorePreference::None) noexcept : corePreference(preference) {}
 
         virtual ~Thread() {
             stopThread();
@@ -58,8 +57,7 @@ namespace salf::thread {
 #ifdef __APPLE__
             if (corePreference == CorePreference::PCore || corePreference == CorePreference::PreferPCore)
                 pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-            else
-                pthread_set_qos_class_self_np(QOS_CLASS_DEFAULT, 0);
+            else pthread_set_qos_class_self_np(QOS_CLASS_DEFAULT, 0);
 #else
             SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
 

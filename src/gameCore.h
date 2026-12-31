@@ -15,7 +15,7 @@ namespace salf {
                                   renderToLogicEvents),
                      uiThread(logicToUIScreenData, pollToUIEvents, uiToLogicEvents, uiToRenderUIElements,
                               uiToPollEvents),
-pollThread(uiToPollEvents, pollToLogicEvents, pollToRenderEvents, pollToUIEvents){}
+                     pollThread(uiToPollEvents, pollToLogicEvents, pollToRenderEvents, pollToUIEvents) {}
 
         int startGame();
 
@@ -40,7 +40,6 @@ pollThread(uiToPollEvents, pollToLogicEvents, pollToRenderEvents, pollToUIEvents
         }
 
     private:
-
         thread::SPSC<input::Event> renderToLogicEvents;
         thread::SPSC<input::Event> uiToLogicEvents;
         thread::SPSC<input::Event> pollToLogicEvents;
@@ -58,7 +57,5 @@ pollThread(uiToPollEvents, pollToLogicEvents, pollToRenderEvents, pollToUIEvents
         thread::PollThread pollThread;
         static vk::VkManager vkManager;
         bool running = true;
-
-
     };
 }

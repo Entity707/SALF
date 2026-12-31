@@ -16,14 +16,7 @@ namespace salf::vk {
     };
 
     constexpr std::array<std::array<std::string_view, 2>, static_cast<size_t>(GraphicsPipeline::COUNT)>
-    graphicsShaderFiles = {
-        {
-            {"ui.vert", "ui.frag"},
-            {"ui.vert", "ui.frag"}
-        }
-    };
+    graphicsShaderFiles = {{{"ui.vert", "ui.frag"}, {"ui.vert", "ui.frag"}}};
 
-    constexpr std::array<std::string_view, static_cast<size_t>(GraphicsPipeline::COUNT)> computeShaderFiles = {
-
-    };
+    constexpr std::array<std::string_view, static_cast<size_t>(GraphicsPipeline::COUNT)> computeShaderFiles = {};
 }
